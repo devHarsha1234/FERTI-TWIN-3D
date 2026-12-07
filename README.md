@@ -18,7 +18,7 @@ Interactive 3D mechanical and industrial automation model of the **FERTI-TWIN** 
 
 ### Local Development
 ```powershell
-git clone <repository-url>
+git clone https://github.com/devHarsha1234/FERTI-TWIN-3D.git
 cd FERTI-TWIN-3D
 npm install
 npm run dev
