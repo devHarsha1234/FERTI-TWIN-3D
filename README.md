@@ -1,45 +1,24 @@
 # FERTI-TWIN 3D — Automated Batch-Mixing & Container-Filling Demonstrator
 
-Interactive 3D mechanical and industrial automation model of the **FERTI-TWIN** prototype batch-mixing and container-handling demonstrator. Users can orbit, zoom, switch engineering views, search the Component Directory, inspect individual components with camera focus and highlighting, and simulate the complete physical operating sequence.
+Interactive 3D mechanical and automation model of the **FERTI-TWIN** prototype batch-mixing and container-handling demonstrator.
 
 ## Physical Process Sequence
 `Ingredient A Dosing (~1 L Tank A)` → `Ingredient B Dosing (~1 L Tank B)` → `Mixing (24 V DC Geared Motor + PT100 + Upper/Lower EC Probes)` → `Gravity Solenoid Discharge` → `Stationary Isolated Weighing & Filling` → `Servo Positioning & Outfeed Conveyor`
 
-## Technology Stack
-- **Frontend Framework**: React 18 (`react`, `react-dom`) + TypeScript (`typescript` 5.6)
-- **3D Rendering**: Three.js (`three`), React Three Fiber (`@react-three/fiber`), `@react-three/drei`
-- **Styling & Icons**: Tailwind CSS (`tailwindcss`, `postcss`, `autoprefixer`), `lucide-react`
-- **Build Tool**: Vite (`vite`, `@vitejs/plugin-react`)
+## Quick Start (Windows PowerShell)
 
-## Setup & Run Commands
-
-### Prerequisites
-- Node.js 18+ and npm
-
-### Local Development
 ```powershell
-git clone https://github.com/devHarsha1234/FERTI-TWIN-3D.git
-cd FERTI-TWIN-3D
+cd H:\FERTI-TWIN\FERTI-TWIN-3D
 npm install
 npm run dev
 ```
 
-*(If running directly from a local folder such as `H:\FERTI-TWIN\FERTI-TWIN-3D`, skip `git clone` and run `npm install` followed by `npm run dev`.)*
+For production build:
 
-### Production Build & Local Preview
 ```powershell
 npm run build
 npm run preview
 ```
-
-- **Build Command**: `npm run build` (`tsc -b && vite build`)
-- **Output Directory**: `dist`
-
-## Interactive Features
-- **Clean Assembled View**: Displays the complete industrial machine without permanently visible floating 3D labels.
-- **Interactive Component Inspection**: Click any 3D component or select from the right-hand Component Directory / search bar to highlight the part, smoothly focus the camera, and inspect its process role, specifications, quantity, connections, and hardware status.
-- **Engineering View Presets**: Assembled Machine, Process Overview, Electrical Panel, Dosing & Mixing, Conveyor & Filling, and X-Ray / Exploded views.
-- **Operating Sequence Simulation**: Play/pause step-by-step animation covering Ingredient A dosing, Ingredient B dosing, mixing, gravity solenoid discharge, stationary filling & weighing, and servo-positioned outfeed transport.
 
 ## Hardware Baseline Represented
 - **Ingredient Storage & Dosing**: Two ~1 L nominal chemical-compatible storage tanks with low-level sensors, Dosing Pump A & Dosing Pump B (24 V DC peristaltic), separate inlet tubing lines with flow-direction arrows.
