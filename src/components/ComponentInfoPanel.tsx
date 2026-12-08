@@ -110,7 +110,7 @@ export const ComponentInfoPanel: React.FC<ComponentInfoPanelProps> = ({
   };
 
   return (
-    <aside className="w-80 xl:w-96 shrink-0 bg-white border-l border-slate-200 flex flex-col h-full overflow-hidden">
+    <aside className="w-72 lg:w-80 xl:w-96 shrink-0 bg-white border-l border-slate-200 flex flex-col h-full overflow-hidden">
       {/* Search Header */}
       <div className="p-3 border-b border-slate-200 bg-slate-50/70">
         <div className="flex items-center justify-between mb-2">

@@ -41,10 +41,28 @@ export function App() {
     showConnections: interaction.showConnections,
     showCallouts: interaction.showCallouts,
     activeStageComponents:
-      animation.isPlaying || animation.stageProgress > 0
+      animation.phase === 'active'
         ? animation.telemetry.stage.activeComponents
         : [],
   };
+
+  const topStatusBadgeClass =
+    animation.telemetry.machineStatus === 'RUNNING SEQUENCE'
+      ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
+      : animation.telemetry.machineStatus === 'CYCLE COMPLETE'
+      ? 'bg-sky-50 border-sky-300 text-sky-800'
+      : animation.telemetry.machineStatus === 'PAUSED'
+      ? 'bg-amber-50 border-amber-300 text-amber-800'
+      : 'bg-slate-50 border-slate-200 text-slate-700';
+
+  const topStatusDotClass =
+    animation.telemetry.machineStatus === 'RUNNING SEQUENCE'
+      ? 'bg-emerald-500 animate-pulse'
+      : animation.telemetry.machineStatus === 'CYCLE COMPLETE'
+      ? 'bg-sky-500'
+      : animation.telemetry.machineStatus === 'PAUSED'
+      ? 'bg-amber-500'
+      : 'bg-slate-400';
 
   return (
     <div className="h-screen w-screen flex flex-col bg-slate-100 text-slate-900 overflow-hidden">
@@ -73,27 +91,20 @@ export function App() {
         {/* Center/Right Top Bar Quick Controls */}
         <div className="flex items-center gap-2 shrink-0">
           <div
-            className={`hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold ${
-              animation.isPlaying
-                ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
-                : 'bg-slate-50 border-slate-200 text-slate-700'
-            }`}
+            className={`hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold ${topStatusBadgeClass}`}
           >
-            <span
-              className={`w-2 h-2 rounded-full ${
-                animation.isPlaying ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'
-              }`}
-            />
+            <span className={`w-2 h-2 rounded-full ${topStatusDotClass}`} />
             <span>{animation.telemetry.machineStatus}</span>
           </div>
 
-          <div className="hidden xl:flex items-center gap-1 bg-slate-100 p-1 rounded-md border border-slate-200">
+          <div className="hidden lg:flex items-center gap-1 bg-slate-100 p-1 rounded-md border border-slate-200">
             {(
               [
                 ['assembled', 'Assembled'],
                 ['exploded', 'Exploded'],
                 ['transparent-vessel', 'Transparent Vessel'],
                 ['panel-interior', 'Panel Interior'],
+                ['sensor-placement', 'Sensors'],
               ] as const
             ).map(([mode, label]) => (
               <button
@@ -127,7 +138,12 @@ export function App() {
                 </>
               ) : (
                 <>
-                  <Play className="w-3.5 h-3.5" /> Run Sequence
+                  <Play className="w-3.5 h-3.5" />{' '}
+                  {animation.phase === 'complete'
+                    ? 'Run Next Cycle'
+                    : animation.phase === 'active'
+                    ? 'Resume'
+                    : 'Run Sequence'}
                 </>
               )}
             </button>
@@ -146,9 +162,10 @@ export function App() {
       {/* MAIN WORKSPACE */}
       <div className="flex-1 flex min-h-0 overflow-hidden">
         {/* LEFT RAIL */}
-        <aside className="w-72 xl:w-80 shrink-0 bg-slate-50 border-r border-slate-200 flex flex-col h-full overflow-y-auto p-3 space-y-4">
+        <aside className="w-64 lg:w-72 xl:w-80 shrink-0 bg-slate-50 border-r border-slate-200 flex flex-col h-full overflow-y-auto p-3 space-y-4">
           <ViewSelector
             viewMode={interaction.viewMode}
+            activePreset={interaction.activePreset}
             onChangeViewMode={interaction.changeViewMode}
             onCameraPreset={interaction.triggerCameraPreset}
             hasSelection={Boolean(interaction.selectedId)}
@@ -178,14 +195,18 @@ export function App() {
 
           <div className="border-t border-slate-200 pt-3">
             <ProcessAnimation
+              phase={animation.phase}
               isPlaying={animation.isPlaying}
               stageIndex={animation.stageIndex}
               stageProgress={animation.stageProgress}
+              recipe={animation.recipe}
+              telemetry={animation.telemetry}
               onStart={animation.startDemo}
               onPause={animation.pauseDemo}
               onReset={animation.resetDemo}
               onNext={animation.nextStage}
               onJumpStage={animation.jumpToStage}
+              onUpdateRecipe={animation.updateRecipe}
             />
           </div>
 
@@ -201,6 +222,7 @@ export function App() {
             cameraRequest={interaction.cameraRequest}
             telemetry={animation.telemetry}
             showDimensions={interaction.showDimensions}
+            onUserCameraInteract={interaction.clearActivePreset}
           />
 
           <div className="absolute top-3 left-3 flex flex-col gap-1.5 pointer-events-none max-w-md z-10">

@@ -163,7 +163,7 @@ export const ComponentModel: React.FC<ComponentModelProps> = ({
           mesh.userData.__origDepthWrite = std.depthWrite ?? true;
           mesh.userData.__isHitBox = Boolean(mesh.userData.isHitBox);
           mesh.userData.__alwaysNoRaycast = Boolean(mesh.userData.noRaycast);
-          mesh.material = mat.clone();
+          mesh.userData.__wasOverridden = false;
         }
 
         if (mesh.userData.__isHitBox) {
@@ -176,19 +176,25 @@ export const ComponentModel: React.FC<ComponentModelProps> = ({
         }
 
         const std = mesh.material as THREE.MeshStandardMaterial;
-        if (std.emissive) {
+        const isDynamicLiquid = Boolean(mesh.userData.dynamicLiquid);
+
+        if (std.emissive && !isDynamicLiquid) {
           if (isSelected) {
             std.emissive.set('#C8102E');
             std.emissiveIntensity = 0.40;
+            mesh.userData.__wasOverridden = true;
           } else if (isHovered) {
             std.emissive.set('#2563EB');
             std.emissiveIntensity = 0.34;
+            mesh.userData.__wasOverridden = true;
           } else if (isActiveProcess) {
             std.emissive.set('#0284C7');
             std.emissiveIntensity = 0.14;
-          } else {
+            mesh.userData.__wasOverridden = true;
+          } else if (mesh.userData.__wasOverridden) {
             std.emissive.copy(mesh.userData.__origEmissive);
             std.emissiveIntensity = mesh.userData.__origEmissiveIntensity;
+            mesh.userData.__wasOverridden = false;
           }
         }
 
@@ -204,12 +210,18 @@ export const ComponentModel: React.FC<ComponentModelProps> = ({
           if (!mesh.userData.__alwaysNoRaycast) {
             delete (mesh as unknown as { raycast?: THREE.Object3D['raycast'] }).raycast;
           }
-        } else {
+        } else if (!isDynamicLiquid) {
           std.transparent = mesh.userData.__origTransparent;
           std.opacity =
             (isSelected || isHovered) && mesh.userData.__origTransparent
               ? Math.min(0.75, mesh.userData.__origOpacity + 0.14)
               : mesh.userData.__origOpacity;
+          std.depthWrite = mesh.userData.__origDepthWrite;
+          if (!mesh.userData.__alwaysNoRaycast) {
+            delete (mesh as unknown as { raycast?: THREE.Object3D['raycast'] }).raycast;
+          }
+        } else {
+          std.transparent = mesh.userData.__origTransparent;
           std.depthWrite = mesh.userData.__origDepthWrite;
           if (!mesh.userData.__alwaysNoRaycast) {
             delete (mesh as unknown as { raycast?: THREE.Object3D['raycast'] }).raycast;

@@ -1,9 +1,9 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { ComponentModel, ComponentInteractionProps } from '../ComponentModel';
 import { TelemetrySnapshot } from '../../hooks/useMachineAnimation';
-import { createHmiScreenTexture } from './materials';
+import { createHmiScreenTexture, drawHmiScreenCanvas } from './materials';
 
 interface ElectricalAssemblyProps {
   interaction: ComponentInteractionProps;
@@ -28,8 +28,37 @@ export const ElectricalAssembly: React.FC<ElectricalAssemblyProps> = ({
   interaction,
   telemetry,
 }) => {
-  const hmiTex = useMemo(() => createHmiScreenTexture(), []);
+  const hmi = useMemo(() => createHmiScreenTexture(), []);
   const doorPivotRef = useRef<THREE.Group>(null);
+  const lastHmiKeyRef = useRef<string>('');
+
+  useEffect(() => {
+    const quantizedProgress = Math.round(telemetry.stageProgress * 10);
+    const key = [
+      telemetry.machineStatus,
+      telemetry.stage.id,
+      telemetry.isIdle ? 1 : 0,
+      quantizedProgress,
+      telemetry.finalMixtureColor,
+    ].join('|');
+    if (key === lastHmiKeyRef.current) return;
+    lastHmiKeyRef.current = key;
+    drawHmiScreenCanvas(hmi.canvas, {
+      machineStatus: telemetry.machineStatus,
+      stageLabel: telemetry.stage.shortLabel,
+      stageIndex: telemetry.stage.index,
+      isIdle: telemetry.isIdle,
+      vesselWeightG: telemetry.vesselWeightG,
+      fillWeightG: telemetry.fillWeightG,
+      rpm: telemetry.rpm,
+      temperatureC: telemetry.temperatureC,
+      upperEc: telemetry.upperConductivity,
+      lowerEc: telemetry.lowerConductivity,
+      mixtureColor: telemetry.finalMixtureColor,
+      servoActive: telemetry.servoMoving,
+    });
+    hmi.texture.needsUpdate = true;
+  }, [hmi, telemetry]);
 
   const shouldOpenDoor =
     interaction.viewMode === 'panel-interior' ||
@@ -161,8 +190,8 @@ export const ElectricalAssembly: React.FC<ElectricalAssemblyProps> = ({
               <mesh position={[0, -0.004, 0.009]}>
                 <planeGeometry args={[0.195, 0.125]} />
                 <meshStandardMaterial
-                  map={hmiTex}
-                  emissiveMap={hmiTex}
+                  map={hmi.texture}
+                  emissiveMap={hmi.texture}
                   emissive="#ffffff"
                   emissiveIntensity={0.42}
                   roughness={0.2}
@@ -370,18 +399,13 @@ export const ElectricalAssembly: React.FC<ElectricalAssemblyProps> = ({
             <boxGeometry args={[0.062, 0.008, 0.002]} />
             <meshStandardMaterial color="#C8102E" roughness={0.4} />
           </mesh>
-          {/* Servo ready display */}
+          {/* Servo ready / active positioning display */}
           <mesh position={[0, 0.015, 0.049]}>
             <boxGeometry args={[0.036, 0.02, 0.003]} />
             <meshStandardMaterial
               color="#0f172a"
-              emissive={
-                telemetry.stage.id === 'infeed-positioning' ||
-                telemetry.stage.id === 'outfeed-transport'
-                  ? '#22c55e'
-                  : '#38bdf8'
-              }
-              emissiveIntensity={0.8}
+              emissive={telemetry.servoMoving ? '#22c55e' : '#38bdf8'}
+              emissiveIntensity={telemetry.servoMoving ? 1.1 : 0.7}
             />
           </mesh>
         </group>

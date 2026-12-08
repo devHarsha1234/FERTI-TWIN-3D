@@ -5,6 +5,7 @@ import { ComponentModel, ComponentInteractionProps } from '../ComponentModel';
 import { TelemetrySnapshot } from '../../hooks/useMachineAnimation';
 import { FlowArrow } from './FlowArrows';
 import { createBrushedMetalTexture, createConveyorBeltTexture } from './materials';
+import { getMeniscusHighlightColor } from '../../utils/liquidColorMixing';
 
 interface ConveyorAssemblyProps {
   interaction: ComponentInteractionProps;
@@ -254,8 +255,9 @@ const BeltSection: React.FC<{
 const MoldedContainer: React.FC<{
   position: [number, number, number];
   fillRatio: number;
+  liquidColor?: string;
   capped?: boolean;
-}> = ({ position, fillRatio, capped = false }) => {
+}> = ({ position, fillRatio, liquidColor = '#357C20', capped = false }) => {
   const bottleGeom = useMemo(() => {
     const pts = [
       new THREE.Vector2(0.0, 0.0),
@@ -275,17 +277,19 @@ const MoldedContainer: React.FC<{
     return new THREE.LatheGeometry(pts, 28);
   }, []);
 
-  const liquidHeight = 0.092 * fillRatio;
+  const clampedFill = Math.max(0, Math.min(1, fillRatio));
+  const liquidHeight = 0.092 * clampedFill;
+  const meniscusColor = getMeniscusHighlightColor(liquidColor, 0.28);
 
   return (
     <group position={position}>
-      {/* Molded semi-transparent food-compatible container shell */}
+      {/* Molded semi-transparent neutral food-compatible container shell */}
       <mesh geometry={bottleGeom} castShadow>
         <meshPhysicalMaterial
-          color="#e2e8f0"
+          color="#f8fafc"
           transparent
-          opacity={0.46}
-          roughness={0.18}
+          opacity={0.40}
+          roughness={0.16}
           metalness={0.02}
           clearcoat={0.45}
           clearcoatRoughness={0.15}
@@ -317,23 +321,37 @@ const MoldedContainer: React.FC<{
       )}
 
       {/* Subtle product wrap band on filled containers */}
-      {fillRatio > 0.15 && (
+      {clampedFill > 0.15 && (
         <mesh position={[0, 0.072, 0]}>
-          <cylinderGeometry args={[0.0339, 0.0339, 0.028, 28, 1, true, -0.85, 1.7]} />
+          <cylinderGeometry args={[0.0339, 0.0339, 0.024, 28, 1, true, -0.85, 1.7]} />
           <meshStandardMaterial color="#f8fafc" roughness={0.58} side={THREE.DoubleSide} />
         </mesh>
       )}
 
-      {/* Internal liquid level + crisp meniscus ring */}
-      {fillRatio > 0.02 && (
+      {/* Internal liquid level + crisp meniscus ring (NEVER shown on empty containers) */}
+      {clampedFill > 0.015 && (
         <>
-          <mesh position={[0, 0.004 + liquidHeight / 2, 0]}>
+          <mesh position={[0, 0.004 + liquidHeight / 2, 0]} userData={{ dynamicLiquid: true }}>
             <cylinderGeometry args={[0.0308, 0.0308, liquidHeight, 24]} />
-            <meshStandardMaterial color="#0284c7" transparent opacity={0.78} roughness={0.16} />
+            <meshStandardMaterial
+              color={liquidColor}
+              emissive={liquidColor}
+              emissiveIntensity={0.1}
+              transparent
+              opacity={0.86}
+              roughness={0.16}
+            />
           </mesh>
-          <mesh position={[0, 0.004 + liquidHeight, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <mesh position={[0, 0.004 + liquidHeight, 0]} rotation={[-Math.PI / 2, 0, 0]} userData={{ dynamicLiquid: true }}>
             <circleGeometry args={[0.0308, 24]} />
-            <meshStandardMaterial color="#38bdf8" transparent opacity={0.85} roughness={0.12} />
+            <meshStandardMaterial
+              color={meniscusColor}
+              emissive={meniscusColor}
+              emissiveIntensity={0.12}
+              transparent
+              opacity={0.92}
+              roughness={0.12}
+            />
           </mesh>
         </>
       )}
@@ -392,9 +410,9 @@ export const ConveyorAssembly: React.FC<ConveyorAssemblyProps> = ({
           <mesh position={[0, 0, -0.014]}>
             <cylinderGeometry args={[0.0055, 0.0055, 0.006, 12]} />
             <meshStandardMaterial
-              color="#ef4444"
-              emissive="#ef4444"
-              emissiveIntensity={telemetry.infeedRunning ? 1.2 : 0.35}
+              color={telemetry.infeedPresenceDetected ? '#22c55e' : '#ef4444'}
+              emissive={telemetry.infeedPresenceDetected ? '#22c55e' : '#ef4444'}
+              emissiveIntensity={telemetry.infeedPresenceDetected ? 1.25 : 0.25}
             />
           </mesh>
         </group>
@@ -605,9 +623,9 @@ export const ConveyorAssembly: React.FC<ConveyorAssemblyProps> = ({
           <mesh position={[0, 0, -0.014]}>
             <cylinderGeometry args={[0.0055, 0.0055, 0.006, 12]} />
             <meshStandardMaterial
-              color={telemetry.solenoidOpen ? '#22c55e' : '#f59e0b'}
-              emissive={telemetry.solenoidOpen ? '#22c55e' : '#f59e0b'}
-              emissiveIntensity={telemetry.solenoidOpen ? 1.3 : 0.45}
+              color={telemetry.fillingStationDetected ? '#22c55e' : '#f59e0b'}
+              emissive={telemetry.fillingStationDetected ? '#22c55e' : '#f59e0b'}
+              emissiveIntensity={telemetry.fillingStationDetected ? 1.35 : 0.3}
             />
           </mesh>
         </group>
@@ -700,32 +718,56 @@ export const ConveyorAssembly: React.FC<ConveyorAssemblyProps> = ({
           <mesh position={[0, 0, -0.014]}>
             <cylinderGeometry args={[0.0055, 0.0055, 0.006, 12]} />
             <meshStandardMaterial
-              color="#22c55e"
-              emissive="#22c55e"
-              emissiveIntensity={telemetry.outfeedRunning ? 1.2 : 0.35}
+              color={telemetry.outfeedDetected ? '#22c55e' : '#64748b'}
+              emissive={telemetry.outfeedDetected ? '#22c55e' : '#000000'}
+              emissiveIntensity={telemetry.outfeedDetected ? 1.3 : 0}
             />
           </mesh>
         </group>
       </ComponentModel>
 
-      {/* 35. REUSABLE INDUSTRIAL LIQUID COLLECTION CONTAINERS (6 total: 2 infeed, 1 active/filling, 3 collection) */}
+      {/* 35. REUSABLE INDUSTRIAL LIQUID COLLECTION CONTAINERS (6 total: staged empty on infeed, 1 active, completed on deck) */}
       <ComponentModel
         id="containers"
         explodeOffset={[0, 0.08, 0.14]}
         interaction={interaction}
       >
-        {/* 2 Empty containers staged on Infeed Conveyor */}
-        <MoldedContainer position={[-0.68, 0.24, 0.24]} fillRatio={0.0} />
-        <MoldedContainer position={[-0.46, 0.24, 0.24]} fillRatio={0.0} />
+        {/* Empty containers staged on Infeed Conveyor (never show liquid while empty) */}
+        {[-0.72, -0.58, -0.44, -0.32]
+          .slice(0, Math.max(1, 5 - telemetry.completedContainers.length))
+          .map((ix, idx) => (
+            <MoldedContainer key={`infeed-${idx}`} position={[ix, 0.24, 0.24]} fillRatio={0} />
+          ))}
+
         {/* 1 Active container: Infeed -> Stationary Isolated Weighing Nest -> Outfeed */}
         <MoldedContainer
           position={[telemetry.activeContainerX, 0.24, 0.24]}
           fillRatio={telemetry.activeContainerFill}
+          liquidColor={telemetry.activeContainerColor}
         />
-        {/* 3 Filled output containers neatly arranged on Outfeed Collection Deck */}
-        <MoldedContainer position={[0.81, 0.24, 0.195]} fillRatio={0.82} capped />
-        <MoldedContainer position={[0.90, 0.24, 0.285]} fillRatio={0.84} capped />
-        <MoldedContainer position={[0.99, 0.24, 0.195]} fillRatio={0.80} capped />
+
+        {/* Completed containers neatly staged on Outfeed Collection Deck retaining each batch's exact mixture color */}
+        {(
+          [
+            [0.81, 0.195],
+            [0.90, 0.285],
+            [0.99, 0.195],
+            [1.00, 0.285],
+          ] as [number, number][]
+        )
+          .slice(0, telemetry.completedContainers.length)
+          .map(([cx, cz], idx) => {
+            const rec = telemetry.completedContainers[idx];
+            return (
+              <MoldedContainer
+                key={`done-${rec.batchNumber}-${idx}`}
+                position={[cx, 0.24, cz]}
+                fillRatio={rec.fillRatio}
+                liquidColor={rec.color}
+                capped
+              />
+            );
+          })}
       </ComponentModel>
     </group>
   );

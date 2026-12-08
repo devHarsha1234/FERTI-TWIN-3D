@@ -4,6 +4,10 @@ import * as THREE from 'three';
 import { ComponentModel, ComponentInteractionProps } from '../ComponentModel';
 import { TelemetrySnapshot } from '../../hooks/useMachineAnimation';
 import { createBrushedMetalTexture } from './materials';
+import {
+  getMeniscusHighlightColor,
+  interpolateOpticalLiquidColor,
+} from '../../utils/liquidColorMixing';
 
 interface MixingAssemblyProps {
   interaction: ComponentInteractionProps;
@@ -22,12 +26,15 @@ export const MixingAssembly: React.FC<MixingAssemblyProps> = ({ interaction, tel
   const brushedTex = useMemo(() => createBrushedMetalTexture(), []);
   const agitatorRef = useRef<THREE.Group>(null);
   const swirlRef = useRef<THREE.Group>(null);
+  const streamARef = useRef<THREE.Mesh>(null);
+  const streamBRef = useRef<THREE.Mesh>(null);
 
   const vx = 0.02;
   const vz = -0.14;
   const vr = 0.105;
   const vy0 = 0.52;
   const vh = 0.34;
+  const usableLiquidH = vh - 0.032;
 
   const isInspectingInterior =
     interaction.selectedId !== null && VESSEL_INTERIOR_IDS.has(interaction.selectedId);
@@ -37,17 +44,56 @@ export const MixingAssembly: React.FC<MixingAssemblyProps> = ({ interaction, tel
     interaction.viewMode === 'sensor-placement' ||
     isInspectingInterior;
 
-  useFrame((_, delta) => {
+  useFrame((state, delta) => {
     if (agitatorRef.current && telemetry.mixerActive) {
       const speed = (telemetry.rpm / 60) * Math.PI * 0.45;
-      agitatorRef.current.rotation.y += delta * Math.max(3.5, speed);
+      agitatorRef.current.rotation.y += delta * Math.max(3.6, speed);
     }
     if (swirlRef.current && telemetry.mixerActive) {
-      swirlRef.current.rotation.y += delta * 4.2;
+      swirlRef.current.rotation.y += delta * 4.8;
+    }
+    const pulse = 0.85 + 0.15 * Math.sin(state.clock.elapsedTime * 18);
+    if (streamARef.current) {
+      streamARef.current.scale.x = pulse;
+      streamARef.current.scale.z = pulse;
+    }
+    if (streamBRef.current) {
+      streamBRef.current.scale.x = pulse;
+      streamBRef.current.scale.z = pulse;
     }
   });
 
-  const liquidH = Math.max(0.015, (vh - 0.03) * telemetry.vesselLevel);
+  const hasLiquid = telemetry.vesselLevel > 0.005;
+  const totalH = Math.max(0, usableLiquidH * telemetry.vesselLevel);
+  const hA = Math.max(0, usableLiquidH * telemetry.vesselLayerALevel);
+  const hB = Math.max(0, usableLiquidH * telemetry.vesselLayerBLevel);
+
+  const liquidRadius = vr - 0.0055;
+  const baseOpacity = isTransparent ? 0.62 : 0.84;
+
+  // Entry nozzle local offsets inside vessel group [vx, vy0, vz]
+  // Port A world (-0.055, 0.885, -0.175) -> local (-0.075, 0.345, -0.035)
+  // Port B world (-0.058, 0.885, -0.115) -> local (-0.078, 0.345, +0.025)
+  const liquidSurfaceY = 0.018 + totalH;
+  const streamAHeight = Math.max(0.02, 0.34 - liquidSurfaceY);
+  const streamBHeight = Math.max(0.02, 0.34 - liquidSurfaceY);
+
+  const interfaceColor = interpolateOpticalLiquidColor(
+    telemetry.vesselLayerAColor,
+    telemetry.vesselLayerBColor,
+    0.5
+  );
+  const swirlAccentColor = interpolateOpticalLiquidColor(
+    telemetry.colorB,
+    telemetry.finalMixtureColor,
+    Math.min(1, 0.25 + telemetry.vesselMixBlend * 0.75)
+  );
+  const topMeniscusColor = getMeniscusHighlightColor(
+    telemetry.isSeparatedIngredients
+      ? telemetry.vesselLayerBColor
+      : telemetry.vesselUnifiedColor,
+    0.26
+  );
 
   return (
     <group>
@@ -62,12 +108,10 @@ export const MixingAssembly: React.FC<MixingAssemblyProps> = ({ interaction, tel
             <boxGeometry args={[0.26, 0.065, 0.26]} />
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />
           </mesh>
-          {/* Rigid lower base plate bolted to bridge */}
           <mesh position={[0, 0.008, 0]} castShadow receiveShadow>
             <boxGeometry args={[0.24, 0.016, 0.24]} />
             <meshStandardMaterial color="#475569" roughness={0.45} metalness={0.78} />
           </mesh>
-          {/* Precision shear-beam load-cell block */}
           <mesh position={[0, 0.036, 0]} castShadow>
             <boxGeometry args={[0.078, 0.036, 0.13]} />
             <meshStandardMaterial color="#cbd5e1" roughness={0.26} metalness={0.86} />
@@ -76,7 +120,6 @@ export const MixingAssembly: React.FC<MixingAssemblyProps> = ({ interaction, tel
             <boxGeometry args={[0.004, 0.022, 0.056]} />
             <meshStandardMaterial color="#C8102E" roughness={0.45} />
           </mesh>
-          {/* Overload stop pins */}
           {[
             [-0.085, -0.085],
             [0.085, -0.085],
@@ -88,7 +131,6 @@ export const MixingAssembly: React.FC<MixingAssemblyProps> = ({ interaction, tel
               <meshStandardMaterial color="#334155" metalness={0.8} roughness={0.4} />
             </mesh>
           ))}
-          {/* Upper weighing platter supporting mixing vessel */}
           <mesh position={[0, 0.064, 0]} castShadow receiveShadow>
             <boxGeometry args={[0.22, 0.016, 0.22]} />
             <meshStandardMaterial
@@ -122,9 +164,9 @@ export const MixingAssembly: React.FC<MixingAssemblyProps> = ({ interaction, tel
             >
               <cylinderGeometry args={[vr, vr, vh - 0.02, 36, 1, true]} />
               <meshPhysicalMaterial
-                color="#bae6fd"
+                color="#f8fafc"
                 transparent
-                opacity={0.18}
+                opacity={0.14}
                 roughness={0.08}
                 depthWrite={false}
                 side={THREE.DoubleSide}
@@ -132,10 +174,10 @@ export const MixingAssembly: React.FC<MixingAssemblyProps> = ({ interaction, tel
             </mesh>
           ) : (
             <group>
-              {/* Stainless outer shell with wide front sight window centered on +Z */}
+              {/* Stainless outer jacket with wide front sight window centered on +Z */}
               <mesh position={[0, vh / 2, 0]} castShadow receiveShadow>
                 <cylinderGeometry
-                  args={[vr, vr, vh - 0.024, 36, 1, true, 0.72, Math.PI * 2 - 1.44]}
+                  args={[vr, vr, vh - 0.024, 36, 1, true, 0.85, Math.PI * 2 - 1.70]}
                 />
                 <meshStandardMaterial
                   color="#cbd5e1"
@@ -151,12 +193,12 @@ export const MixingAssembly: React.FC<MixingAssemblyProps> = ({ interaction, tel
                 raycast={() => null}
               >
                 <cylinderGeometry
-                  args={[vr - 0.001, vr - 0.001, vh - 0.028, 20, 1, true, -0.72, 1.44]}
+                  args={[vr - 0.001, vr - 0.001, vh - 0.028, 24, 1, true, -0.85, 1.70]}
                 />
                 <meshPhysicalMaterial
-                  color="#e0f2fe"
+                  color="#f8fafc"
                   transparent
-                  opacity={0.20}
+                  opacity={0.14}
                   roughness={0.06}
                   depthWrite={false}
                   side={THREE.DoubleSide}
@@ -165,39 +207,181 @@ export const MixingAssembly: React.FC<MixingAssemblyProps> = ({ interaction, tel
             </group>
           )}
 
-          {/* Working volume liquid inside vessel */}
-          <mesh
-            position={[0, 0.018 + liquidH / 2, 0]}
-            userData={{ noRaycast: true }}
-            raycast={() => null}
-          >
-            <cylinderGeometry args={[vr - 0.006, vr - 0.006, liquidH, 32]} />
-            <meshStandardMaterial
-              color="#0ea5e9"
-              transparent
-              opacity={isTransparent ? 0.34 : 0.46}
-              roughness={0.18}
-              depthWrite={false}
-            />
-          </mesh>
+          {/* WORKING VOLUME LIQUID INSIDE VESSEL */}
+          {hasLiquid && (
+            <group>
+              {telemetry.isSeparatedIngredients ? (
+                <>
+                  {/* Ingredient A lower column (stays intact when Ingredient B enters!) */}
+                  {hA > 0.003 && (
+                    <mesh
+                      position={[0, 0.018 + hA / 2, 0]}
+                      userData={{ noRaycast: true, dynamicLiquid: true }}
+                      raycast={() => null}
+                    >
+                      <cylinderGeometry args={[liquidRadius, liquidRadius, hA, 32]} />
+                      <meshStandardMaterial
+                        color={telemetry.vesselLayerAColor}
+                        emissive={telemetry.vesselLayerAColor}
+                        emissiveIntensity={0.08}
+                        transparent
+                        opacity={baseOpacity}
+                        roughness={0.16}
+                      />
+                    </mesh>
+                  )}
 
-          <group ref={swirlRef} position={[0, 0.018 + liquidH, 0]}>
-            {telemetry.mixerActive && (
+                  {/* Interaction / diffusion interface band where Ingredient B meets Ingredient A */}
+                  {hA > 0.003 && hB > 0.003 && (
+                    <mesh
+                      position={[0, 0.018 + hA, 0]}
+                      userData={{ noRaycast: true, dynamicLiquid: true }}
+                      raycast={() => null}
+                    >
+                      <cylinderGeometry args={[liquidRadius, liquidRadius, 0.008, 32]} />
+                      <meshStandardMaterial
+                        color={interfaceColor}
+                        emissive={interfaceColor}
+                        emissiveIntensity={0.12}
+                        transparent
+                        opacity={Math.min(0.92, baseOpacity + 0.08)}
+                        roughness={0.15}
+                      />
+                    </mesh>
+                  )}
+
+                  {/* Ingredient B upper column rising smoothly above Ingredient A */}
+                  {hB > 0.003 && (
+                    <mesh
+                      position={[0, 0.018 + hA + hB / 2, 0]}
+                      userData={{ noRaycast: true, dynamicLiquid: true }}
+                      raycast={() => null}
+                    >
+                      <cylinderGeometry args={[liquidRadius, liquidRadius, hB, 32]} />
+                      <meshStandardMaterial
+                        color={telemetry.vesselLayerBColor}
+                        emissive={telemetry.vesselLayerBColor}
+                        emissiveIntensity={0.08}
+                        transparent
+                        opacity={baseOpacity}
+                        roughness={0.16}
+                      />
+                    </mesh>
+                  )}
+                </>
+              ) : (
+                /* Single Homogeneous Liquid Body (Stage 1 Dosing A, Final Mixture, Discharge) */
+                <mesh
+                  position={[0, 0.018 + totalH / 2, 0]}
+                  userData={{ noRaycast: true, dynamicLiquid: true }}
+                  raycast={() => null}
+                >
+                  <cylinderGeometry args={[liquidRadius, liquidRadius, totalH, 32]} />
+                  <meshStandardMaterial
+                    color={telemetry.vesselUnifiedColor}
+                    emissive={telemetry.vesselUnifiedColor}
+                    emissiveIntensity={0.10}
+                    transparent
+                    opacity={baseOpacity}
+                    roughness={0.15}
+                  />
+                </mesh>
+              )}
+
+              {/* Crisp Liquid Surface Meniscus */}
               <mesh
+                position={[0, liquidSurfaceY + 0.001, 0]}
                 rotation={[-Math.PI / 2, 0, 0]}
-                userData={{ noRaycast: true }}
+                userData={{ noRaycast: true, dynamicLiquid: true }}
                 raycast={() => null}
               >
-                <ringGeometry args={[0.022, 0.052, 24]} />
+                <circleGeometry args={[liquidRadius, 32]} />
                 <meshStandardMaterial
-                  color="#7dd3fc"
+                  color={topMeniscusColor}
+                  emissive={topMeniscusColor}
+                  emissiveIntensity={0.12}
                   transparent
-                  opacity={0.68}
+                  opacity={Math.min(0.94, baseOpacity + 0.1)}
+                  roughness={0.1}
                   side={THREE.DoubleSide}
                 />
               </mesh>
-            )}
-          </group>
+            </group>
+          )}
+
+          {/* Animated Liquid Dosing Inlet Streams Entering Vessel */}
+          {telemetry.streamAActive && (
+            <mesh
+              ref={streamARef}
+              position={[-0.075, liquidSurfaceY + streamAHeight / 2, -0.035]}
+              userData={{ noRaycast: true, dynamicLiquid: true }}
+              raycast={() => null}
+            >
+              <cylinderGeometry args={[0.0034, 0.0038, streamAHeight, 10]} />
+              <meshStandardMaterial
+                color={telemetry.colorA}
+                emissive={telemetry.colorA}
+                emissiveIntensity={0.45}
+                transparent
+                opacity={0.92}
+              />
+            </mesh>
+          )}
+
+          {telemetry.streamBActive && (
+            <mesh
+              ref={streamBRef}
+              position={[-0.078, liquidSurfaceY + streamBHeight / 2, 0.025]}
+              userData={{ noRaycast: true, dynamicLiquid: true }}
+              raycast={() => null}
+            >
+              <cylinderGeometry args={[0.0034, 0.0038, streamBHeight, 10]} />
+              <meshStandardMaterial
+                color={telemetry.colorB}
+                emissive={telemetry.colorB}
+                emissiveIntensity={0.45}
+                transparent
+                opacity={0.92}
+              />
+            </mesh>
+          )}
+
+          {/* Agitation Vortex / Mixing Swirl Streaks during Active Mixing */}
+          {hasLiquid && telemetry.mixerActive && (
+            <group ref={swirlRef} position={[0, liquidSurfaceY + 0.003, 0]}>
+              <mesh
+                rotation={[-Math.PI / 2, 0, 0]}
+                userData={{ noRaycast: true, dynamicLiquid: true }}
+                raycast={() => null}
+              >
+                <ringGeometry args={[0.02, 0.068, 28, 1, 0, Math.PI * 1.4]} />
+                <meshStandardMaterial
+                  color={swirlAccentColor}
+                  emissive={swirlAccentColor}
+                  emissiveIntensity={0.25}
+                  transparent
+                  opacity={0.78}
+                  side={THREE.DoubleSide}
+                />
+              </mesh>
+              <mesh
+                position={[0, -Math.min(0.06, totalH * 0.4), 0]}
+                rotation={[-Math.PI / 2, 0, Math.PI]}
+                userData={{ noRaycast: true, dynamicLiquid: true }}
+                raycast={() => null}
+              >
+                <ringGeometry args={[0.024, 0.076, 24, 1, 0, Math.PI * 1.1]} />
+                <meshStandardMaterial
+                  color={telemetry.finalMixtureColor}
+                  emissive={telemetry.finalMixtureColor}
+                  emissiveIntensity={0.2}
+                  transparent
+                  opacity={0.62}
+                  side={THREE.DoubleSide}
+                />
+              </mesh>
+            </group>
+          )}
         </group>
       </ComponentModel>
 
@@ -231,7 +415,6 @@ export const MixingAssembly: React.FC<MixingAssemblyProps> = ({ interaction, tel
             <cylinderGeometry args={[0.0065, 0.0065, 0.44, 16]} />
             <meshStandardMaterial color="#e2e8f0" metalness={0.92} roughness={0.18} />
           </mesh>
-          {/* RPM target collar on shaft */}
           <mesh position={[0, 0.96, 0]} castShadow>
             <cylinderGeometry args={[0.016, 0.016, 0.016, 12]} />
             <meshStandardMaterial color="#475569" metalness={0.85} roughness={0.3} />
@@ -266,7 +449,6 @@ export const MixingAssembly: React.FC<MixingAssemblyProps> = ({ interaction, tel
         explodeOffset={[0, 0.22, 0]}
         interaction={interaction}
       >
-        {/* Overhead cantilevered motor mounting plate anchored to columns */}
         <mesh position={[0.05, 1.055, vz]} castShadow receiveShadow>
           <boxGeometry args={[0.46, 0.02, 0.14]} />
           <meshStandardMaterial
@@ -276,7 +458,6 @@ export const MixingAssembly: React.FC<MixingAssemblyProps> = ({ interaction, tel
             roughnessMap={brushedTex}
           />
         </mesh>
-        {/* Flexible jaw coupling between DC geared motor and mixer shaft */}
         <group position={[vx, 1.015, vz]}>
           <mesh castShadow>
             <cylinderGeometry args={[0.02, 0.02, 0.036, 20]} />
@@ -292,17 +473,14 @@ export const MixingAssembly: React.FC<MixingAssemblyProps> = ({ interaction, tel
       {/* 15. 24V DC GEARED MIXER MOTOR */}
       <ComponentModel id="mixer-motor" explodeOffset={[0, 0.30, 0]} interaction={interaction}>
         <group position={[vx, 1.15, vz]}>
-          {/* Compact cylindrical DC gearbox base */}
           <mesh position={[0, -0.055, 0]} castShadow>
             <cylinderGeometry args={[0.04, 0.04, 0.055, 24]} />
             <meshStandardMaterial color="#64748b" roughness={0.38} metalness={0.78} />
           </mesh>
-          {/* 24V DC permanent-magnet motor barrel */}
           <mesh position={[0, 0.025, 0]} castShadow>
             <cylinderGeometry args={[0.038, 0.038, 0.11, 24]} />
             <meshStandardMaterial color="#1e293b" roughness={0.42} metalness={0.55} />
           </mesh>
-          {/* Rear end-cap & 24V DC terminal housing */}
           <mesh position={[0, 0.085, 0]} castShadow>
             <cylinderGeometry args={[0.036, 0.038, 0.016, 24]} />
             <meshStandardMaterial color="#0f172a" roughness={0.5} />

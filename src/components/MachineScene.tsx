@@ -12,6 +12,7 @@ interface MachineSceneProps {
   cameraRequest: CameraRequest;
   telemetry: TelemetrySnapshot;
   showDimensions: boolean;
+  onUserCameraInteract?: () => void;
 }
 
 export const MachineScene: React.FC<MachineSceneProps> = ({
@@ -19,6 +20,7 @@ export const MachineScene: React.FC<MachineSceneProps> = ({
   cameraRequest,
   telemetry,
   showDimensions,
+  onUserCameraInteract,
 }) => {
   return (
     <div className="relative w-full h-full bg-gradient-to-b from-slate-100 to-slate-200">
@@ -124,7 +126,10 @@ export const MachineScene: React.FC<MachineSceneProps> = ({
           showDimensions={showDimensions}
         />
 
-        <CameraControls cameraRequest={cameraRequest} />
+        <CameraControls
+          cameraRequest={cameraRequest}
+          onUserInteract={onUserCameraInteract}
+        />
       </Canvas>
     </div>
   );

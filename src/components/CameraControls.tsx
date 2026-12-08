@@ -7,6 +7,7 @@ import { CameraPreset, CameraRequest } from '../hooks/useComponentInteraction';
 
 interface CameraControlsProps {
   cameraRequest: CameraRequest;
+  onUserInteract?: () => void;
 }
 
 const PRESET_VIEWS: Record<
@@ -34,13 +35,23 @@ const PRESET_VIEWS: Record<
   closeup: { pos: [0.38, 0.68, 0.66], target: [0.02, 0.55, 0.0] },
 };
 
-export const CameraControls: React.FC<CameraControlsProps> = ({ cameraRequest }) => {
+export const CameraControls: React.FC<CameraControlsProps> = ({
+  cameraRequest,
+  onUserInteract,
+}) => {
   const controlsRef = useRef<OrbitControlsImpl>(null);
   const { camera } = useThree();
 
   const animatingRef = useRef(false);
   const targetPosRef = useRef(new THREE.Vector3(1.78, 1.44, 2.46));
   const targetLookRef = useRef(new THREE.Vector3(0.08, 0.60, 0.04));
+
+  useEffect(() => {
+    if (controlsRef.current) {
+      controlsRef.current.target.set(0.08, 0.60, 0.04);
+      controlsRef.current.update();
+    }
+  }, []);
 
   useEffect(() => {
     if (cameraRequest.preset === 'custom-focus' && cameraRequest.position && cameraRequest.target) {
@@ -92,9 +103,9 @@ export const CameraControls: React.FC<CameraControlsProps> = ({ cameraRequest })
       maxDistance={5.5}
       minPolarAngle={0.05}
       maxPolarAngle={Math.PI / 2 - 0.02}
-      target={[0.02, 0.62, 0.02]}
       onStart={() => {
         animatingRef.current = false;
+        onUserInteract?.();
       }}
     />
   );

@@ -18,6 +18,7 @@ import { CameraPreset, ViewMode } from '../hooks/useComponentInteraction';
 
 interface ViewSelectorProps {
   viewMode: ViewMode;
+  activePreset: CameraPreset | null;
   onChangeViewMode: (mode: ViewMode) => void;
   onCameraPreset: (preset: CameraPreset) => void;
   hasSelection: boolean;
@@ -36,11 +37,11 @@ interface ViewSelectorProps {
 }
 
 const PRESENTATION_VIEWS: { id: CameraPreset; label: string }[] = [
-  { id: 'iso', label: '1. Complete Machine' },
-  { id: 'dosing', label: '2. Ingredient Dosing' },
+  { id: 'iso', label: '1. Full Machine' },
+  { id: 'dosing', label: '2. Dosing' },
   { id: 'mixing', label: '3. Mixing Vessel' },
-  { id: 'filling', label: '4. Discharge & Filling' },
-  { id: 'conveyor', label: '5. Conveyor & Servo' },
+  { id: 'filling', label: '4. Discharge' },
+  { id: 'conveyor', label: '5. Conveyor' },
   { id: 'panel', label: '6. Control Panel' },
 ];
 
@@ -54,19 +55,20 @@ const ORTHO_VIEWS: { id: CameraPreset; label: string }[] = [
 ];
 
 const VIEW_MODES: { id: ViewMode; label: string; icon: React.ReactNode }[] = [
-  { id: 'assembled', label: 'Assembled', icon: <Box className="w-3.5 h-3.5" /> },
-  { id: 'exploded', label: 'Exploded', icon: <Layers className="w-3.5 h-3.5" /> },
+  { id: 'assembled', label: 'Assembled', icon: <Box className="w-3.5 h-3.5 shrink-0" /> },
+  { id: 'exploded', label: 'Exploded', icon: <Layers className="w-3.5 h-3.5 shrink-0" /> },
   {
     id: 'transparent-vessel',
-    label: 'Transparent Vessel',
-    icon: <Eye className="w-3.5 h-3.5" />,
+    label: 'Transparent',
+    icon: <Eye className="w-3.5 h-3.5 shrink-0" />,
   },
-  { id: 'panel-interior', label: 'Panel Interior', icon: <Cpu className="w-3.5 h-3.5" /> },
-  { id: 'sensor-placement', label: 'Sensors View', icon: <Gauge className="w-3.5 h-3.5" /> },
+  { id: 'panel-interior', label: 'Panel Interior', icon: <Cpu className="w-3.5 h-3.5 shrink-0" /> },
+  { id: 'sensor-placement', label: 'Sensors View', icon: <Gauge className="w-3.5 h-3.5 shrink-0" /> },
 ];
 
 export const ViewSelector: React.FC<ViewSelectorProps> = ({
   viewMode,
+  activePreset,
   onChangeViewMode,
   onCameraPreset,
   hasSelection,
@@ -102,29 +104,43 @@ export const ViewSelector: React.FC<ViewSelectorProps> = ({
         </div>
 
         <div className="grid grid-cols-2 gap-1 mb-1.5">
-          {PRESENTATION_VIEWS.map((btn) => (
-            <button
-              key={btn.id}
-              type="button"
-              onClick={() => onCameraPreset(btn.id)}
-              className="px-2 py-1 rounded border border-slate-200 bg-white hover:bg-slate-900 hover:text-white hover:border-slate-900 text-[10px] font-semibold text-slate-700 transition-colors text-left truncate"
-            >
-              {btn.label}
-            </button>
-          ))}
+          {PRESENTATION_VIEWS.map((btn) => {
+            const isActive = activePreset === btn.id;
+            return (
+              <button
+                key={btn.id}
+                type="button"
+                onClick={() => onCameraPreset(btn.id)}
+                className={`px-2 py-1 rounded border text-[10px] font-semibold transition-colors text-left truncate ${
+                  isActive
+                    ? 'bg-slate-900 border-slate-900 text-white'
+                    : 'border-slate-200 bg-white hover:bg-slate-100 text-slate-700'
+                }`}
+              >
+                {btn.label}
+              </button>
+            );
+          })}
         </div>
 
         <div className="grid grid-cols-4 gap-1">
-          {ORTHO_VIEWS.map((btn) => (
-            <button
-              key={btn.id}
-              type="button"
-              onClick={() => onCameraPreset(btn.id)}
-              className="px-1.5 py-1 rounded border border-slate-200 bg-white hover:bg-slate-100 text-[10px] font-medium text-slate-700 transition-colors text-center"
-            >
-              {btn.label}
-            </button>
-          ))}
+          {ORTHO_VIEWS.map((btn) => {
+            const isActive = activePreset === btn.id;
+            return (
+              <button
+                key={btn.id}
+                type="button"
+                onClick={() => onCameraPreset(btn.id)}
+                className={`px-1 py-1 rounded border text-[10px] font-medium whitespace-nowrap transition-colors text-center ${
+                  isActive
+                    ? 'bg-slate-900 border-slate-900 text-white'
+                    : 'border-slate-200 bg-white hover:bg-slate-100 text-slate-700'
+                }`}
+              >
+                {btn.label}
+              </button>
+            );
+          })}
           <button
             type="button"
             disabled={!hasSelection}
@@ -172,25 +188,25 @@ export const ViewSelector: React.FC<ViewSelectorProps> = ({
         <button
           type="button"
           onClick={onToggleMajorLabels}
-          className={`flex items-center justify-center gap-1.5 px-2 py-1.5 rounded border text-[11px] font-medium transition-colors ${
+          className={`flex items-center justify-center gap-1 px-1.5 py-1.5 rounded border text-[10px] font-medium whitespace-nowrap transition-colors ${
             showMajorLabels
               ? 'bg-slate-900 border-slate-900 text-white'
               : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
           }`}
         >
-          <Tag className="w-3.5 h-3.5" />
-          <span>Optional Labels</span>
+          <Tag className="w-3.5 h-3.5 shrink-0" />
+          <span>Show Labels</span>
         </button>
         <button
           type="button"
           onClick={onToggleConnections}
-          className={`flex items-center justify-center gap-1.5 px-2 py-1.5 rounded border text-[11px] font-medium transition-colors ${
+          className={`flex items-center justify-center gap-1 px-1.5 py-1.5 rounded border text-[10px] font-medium whitespace-nowrap transition-colors ${
             showConnections
               ? 'bg-sky-700 border-sky-700 text-white'
               : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
           }`}
         >
-          <Cable className="w-3.5 h-3.5" />
+          <Cable className="w-3.5 h-3.5 shrink-0" />
           <span>Connections</span>
         </button>
         <button

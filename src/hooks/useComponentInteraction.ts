@@ -69,6 +69,7 @@ export function useComponentInteraction() {
     id: 1,
     preset: 'iso',
   });
+  const [activePreset, setActivePreset] = useState<CameraPreset | null>('iso');
 
   const selectedComponent = useMemo(
     () => (selectedId ? COMPONENT_BY_ID[selectedId] ?? null : null),
@@ -91,6 +92,7 @@ export function useComponentInteraction() {
     const comp = COMPONENT_BY_ID[id];
     if (!comp) return;
     setSelectedId(id);
+    setActivePreset('custom-focus');
     setVisibleLayers((prev) =>
       prev[comp.category] ? prev : { ...prev, [comp.category]: true }
     );
@@ -134,9 +136,13 @@ export function useComponentInteraction() {
         setViewMode('panel-interior');
       } else if (preset === 'mixing') {
         setViewMode('transparent-vessel');
-      } else if (preset === 'iso' && viewMode === 'panel-interior') {
+      } else if (
+        preset === 'iso' &&
+        (viewMode === 'panel-interior' || viewMode === 'transparent-vessel')
+      ) {
         setViewMode('assembled');
       }
+      setActivePreset(preset);
       setCameraRequest((prev) => ({
         id: prev.id + 1,
         preset,
@@ -146,6 +152,10 @@ export function useComponentInteraction() {
     },
     [selectedId, focusComponent, viewMode]
   );
+
+  const clearActivePreset = useCallback(() => {
+    setActivePreset(null);
+  }, []);
 
   const toggleLayer = useCallback((cat: ComponentCategory) => {
     setVisibleLayers((prev) => ({ ...prev, [cat]: !prev[cat] }));
@@ -171,6 +181,7 @@ export function useComponentInteraction() {
     setInspectionVisibility('normal');
     setAllLayers(true);
     setViewMode('assembled');
+    setActivePreset('iso');
     setCameraRequest((prev) => ({
       id: prev.id + 1,
       preset: 'iso',
@@ -181,18 +192,21 @@ export function useComponentInteraction() {
     setViewMode(mode);
     if (mode === 'panel-interior') {
       setVisibleLayers((prev) => ({ ...prev, electrical: true, safety: true }));
+      setActivePreset('panel');
       setCameraRequest((prev) => ({
         id: prev.id + 1,
         preset: 'panel',
       }));
     } else if (mode === 'transparent-vessel') {
       setVisibleLayers((prev) => ({ ...prev, fluid: true, sensors: true, mechanical: true }));
+      setActivePreset('mixing');
       setCameraRequest((prev) => ({
         id: prev.id + 1,
         preset: 'mixing',
       }));
     } else if (mode === 'sensor-placement') {
       setVisibleLayers((prev) => ({ ...prev, sensors: true }));
+      setActivePreset('iso');
       setCameraRequest((prev) => ({
         id: prev.id + 1,
         preset: 'iso',
@@ -252,6 +266,8 @@ export function useComponentInteraction() {
     showCallouts,
     setShowCallouts,
     cameraRequest,
+    activePreset,
+    clearActivePreset,
     triggerCameraPreset,
     handleHover,
     handleSelect,
