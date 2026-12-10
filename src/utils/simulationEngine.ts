@@ -1,5 +1,15 @@
 import { PROCESS_STAGES, type ProcessStageSpec } from '../data/processStages.ts';
 import {
+  DEFAULT_CONVEYOR_CONFIG,
+  MACHINE_LAYOUT,
+  type ConveyorConfig,
+} from '../config/machineConfig.ts';
+import {
+  computeConveyorKinematics,
+  isBottleWithinSensorRange,
+  type ConveyorKinematics,
+} from './conveyorKinematics.ts';
+import {
   calculateMixtureColor,
   DEFAULT_INGREDIENT_A_COLOR,
   DEFAULT_INGREDIENT_B_COLOR,
@@ -137,7 +147,9 @@ export interface TelemetrySnapshot {
   pneumatic52Energized: boolean; // 5/2 valve command
   gateExtendedSensor: boolean; // Reed sensor confirming gate locked
   gateRetractedSensor: boolean; // Reed sensor confirming gate clear
-  // Conveyor Photoelectric Sensors & Containers
+  // Conveyor Photoelectric Sensors, Config & Kinematics
+  conveyorConfig: ConveyorConfig;
+  conveyorKinematics: ConveyorKinematics;
   infeedPresenceDetected: boolean;
   fillingStationDetected: boolean;
   outfeedDetected: boolean;
@@ -155,12 +167,12 @@ export const DEFAULT_RECIPE: BatchRecipe = {
   targetBatchMassG: 500,
   ratioA: 3,
   ratioB: 2,
-  heatingEnabled: true,
+  heatingEnabled: false, // Ambient mixing; NO heater installed per finalized mechanical design
   tempLowLimitC: 20.0,
   tempHighLimitC: 38.0,
 };
 
-export const INITIAL_TANK_CAPACITY_G = 1000;
+export const INITIAL_TANK_CAPACITY_G = 2000; // ~2 L nominal per ingredient tank
 export const MAX_VESSEL_WORKING_G = 1200;
 export const NOMINAL_BOTTLE_DISPENSE_G = 220; // Illustrative single small-bottle dispense (method under validation)
 export const BOTTLE_CAPACITY_G = 270;
@@ -369,10 +381,18 @@ export function smoothstep01(t: number): number {
   return x * x * (3 - 2 * x);
 }
 
-export function computeTelemetrySnapshot(state: SimulationState): TelemetrySnapshot {
+export function computeTelemetrySnapshot(
+  state: SimulationState,
+  conveyorConfig: ConveyorConfig = DEFAULT_CONVEYOR_CONFIG
+): TelemetrySnapshot {
   const stage = PROCESS_STAGES[state.stageIndex];
   const p = state.phase === 'idle' ? 0 : state.phase === 'complete' ? 1 : state.stageProgress;
   const { recipe, anomalyScenario } = state;
+  const conveyorKinematics = computeConveyorKinematics(conveyorConfig);
+  const convCenterX = MACHINE_LAYOUT.conveyorCenterX;
+  const infeedStartX = convCenterX - Math.max(0.14, (conveyorConfig.lengthMm / 1000) * 0.34);
+  const fillTargetX = convCenterX + conveyorConfig.fillingSensorOffsetMm / 1000;
+  const outfeedEndX = convCenterX + Math.max(0.24, (conveyorConfig.lengthMm / 1000) * 0.56);
 
   const { targetBatchMassG, targetMassAG, targetMassBG } = getRecipeMassTargets(recipe);
   // In slow-dosing anomaly, actual A lags slight target deficit while PLC adapts B target proportionally
@@ -426,9 +446,9 @@ export function computeTelemetrySnapshot(state: SimulationState): TelemetrySnaps
   let vesselLayerBLevel = 0;
   let vesselMixBlend = 0;
 
-  // Conveyor & Pneumatic Gate initial safe blocking position (Gate extended at X = +0.02 stop line)
+  // Conveyor & Pneumatic Gate initial safe blocking position (Gate extended at filling stop line)
   let pneumaticGateExtendPct = 1;
-  let activeContainerX = -0.22;
+  let activeContainerX = infeedStartX;
   let activeContainerFill = 0;
 
   // Build EC time-series samples dynamically across MIX + HEAT progress
@@ -572,29 +592,29 @@ export function computeTelemetrySnapshot(state: SimulationState): TelemetrySnaps
           });
         }
 
-        // Sub-sequence inside CONVEY stage:
-        // [0.00..0.24]: Conveyor moves empty container from -0.22 -> +0.02; Gate extends cleanly to block it
-        // [0.24..0.70]: Photoelectric confirms container & Reed confirms Gate Extended -> Filling Valve opens
-        // [0.70..0.82]: Filling Valve closes -> 5/2 valve retracts Pneumatic Gate (Reed confirms Retracted)
-        // [0.82..1.00]: Conveyor transports filled container to collection (+0.02 -> +0.70)
+        // Sub-sequence inside CONVEY stage on 500 mm laboratory belt:
+        // [0.00..0.24]: Belt translates empty bottle from infeedStartX -> fillTargetX; Gate blocks it
+        // [0.24..0.70]: Sensor confirms bottle & Reed confirms Gate Extended -> Filling Valve opens
+        // [0.70..0.82]: Filling Valve closes -> 5/2 valve retracts Pneumatic Gate
+        // [0.82..1.00]: Belt translates filled bottle past outfeed sensor onto collection tray
         let fillFraction = 0;
         if (p < 0.24) {
           const k = smoothstep01(p / 0.24);
-          activeContainerX = -0.22 + 0.24 * k;
+          activeContainerX = infeedStartX + (fillTargetX - infeedStartX) * k;
           pneumaticGateExtendPct = Math.min(1, k * 1.4);
           fillFraction = 0;
         } else if (p < 0.70) {
-          activeContainerX = 0.02;
+          activeContainerX = fillTargetX;
           pneumaticGateExtendPct = 1;
           fillFraction = smoothstep01((p - 0.24) / 0.46);
         } else if (p < 0.82) {
-          activeContainerX = 0.02;
+          activeContainerX = fillTargetX;
           const k = smoothstep01((p - 0.70) / 0.12);
           pneumaticGateExtendPct = 1 - k;
           fillFraction = 1;
         } else {
           const k = smoothstep01((p - 0.82) / 0.18);
-          activeContainerX = 0.02 + 0.68 * k;
+          activeContainerX = fillTargetX + (outfeedEndX - fillTargetX) * k;
           pneumaticGateExtendPct = k > 0.7 ? (k - 0.7) / 0.3 : 0; // Safe re-arm after container clears
           fillFraction = 1;
         }
@@ -652,13 +672,26 @@ export function computeTelemetrySnapshot(state: SimulationState): TelemetrySnaps
   const dosingValveAOpen = pumpAActive;
   const dosingValveBOpen = pumpBActive;
   const mixerActive = runningActuators && stage.id === 'mix-heat' && finalTotalMassG > 0;
-  const heaterActive = mixerActive && recipe.heatingEnabled && !tempDeviationAnomaly;
+  const heaterActive = false; // No physical heater included per finalized mechanical architecture
 
   const gateExtendedSensor = pneumaticGateExtendPct >= 0.85;
   const gateRetractedSensor = pneumaticGateExtendPct <= 0.15;
-  const infeedPresenceDetected = activeContainerX >= -0.23 && activeContainerX <= -0.08;
-  const fillingStationDetected = Math.abs(activeContainerX - 0.02) < 0.03;
-  const outfeedDetected = activeContainerX >= 0.60;
+  const bottleLocalXMm = (activeContainerX - convCenterX) * 1000;
+  const infeedPresenceDetected = isBottleWithinSensorRange(
+    bottleLocalXMm,
+    conveyorConfig.infeedSensorOffsetMm,
+    conveyorConfig.sensorDetectionRangeMm
+  );
+  const fillingStationDetected = isBottleWithinSensorRange(
+    bottleLocalXMm,
+    conveyorConfig.fillingSensorOffsetMm,
+    conveyorConfig.sensorDetectionRangeMm
+  );
+  const outfeedDetected = isBottleWithinSensorRange(
+    bottleLocalXMm,
+    conveyorConfig.outfeedSensorOffsetMm,
+    conveyorConfig.sensorDetectionRangeMm
+  );
 
   const solenoidOpen =
     runningActuators &&
@@ -830,6 +863,8 @@ export function computeTelemetrySnapshot(state: SimulationState): TelemetrySnaps
     pneumatic52Energized,
     gateExtendedSensor,
     gateRetractedSensor,
+    conveyorConfig,
+    conveyorKinematics,
     infeedPresenceDetected,
     fillingStationDetected,
     outfeedDetected,

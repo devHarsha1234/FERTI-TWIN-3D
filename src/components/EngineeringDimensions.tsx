@@ -29,12 +29,14 @@ export const EngineeringDimensions: React.FC<EngineeringDimensionsProps> = ({ vi
             <sphereGeometry args={[0.008, 10, 10]} />
             <meshBasicMaterial color="#C8102E" />
           </mesh>
-          <Html position={dim.labelPos} center distanceFactor={2.8} zIndexRange={[15, 0]}>
-            <div className="px-2 py-1 rounded bg-white/95 border border-brand-red/40 shadow-sm text-center pointer-events-none whitespace-nowrap">
-              <div className="text-[9px] font-semibold uppercase tracking-wide text-slate-500">
+          <Html position={dim.labelPos} center distanceFactor={1.65} zIndexRange={[15, 0]}>
+            <div className="px-1.5 py-0.5 rounded bg-white/95 border border-brand-red/40 shadow-sm text-center pointer-events-none whitespace-nowrap">
+              <div className="text-[8px] font-semibold uppercase tracking-wide text-slate-500 leading-tight">
                 {dim.label}
               </div>
-              <div className="text-[11px] font-mono font-bold text-slate-900">{dim.value}</div>
+              <div className="text-[10px] font-mono font-bold text-slate-900 leading-tight">
+                {dim.value}
+              </div>
             </div>
           </Html>
         </group>

@@ -4,8 +4,13 @@ import * as THREE from 'three';
 import { ComponentModel, ComponentInteractionProps } from '../ComponentModel';
 import { TelemetrySnapshot } from '../../hooks/useMachineAnimation';
 import { FlowArrow } from './FlowArrows';
-import { createBrushedMetalTexture, createConveyorBeltTexture } from './materials';
+import {
+  createBrushedMetalTexture,
+  createConveyorBeltTexture,
+  createTimingBeltTexture,
+} from './materials';
 import { getMeniscusHighlightColor } from '../../utils/liquidColorMixing';
+import { MACHINE_LAYOUT } from '../../config/machineConfig';
 
 interface ConveyorAssemblyProps {
   interaction: ComponentInteractionProps;
@@ -14,14 +19,26 @@ interface ConveyorAssemblyProps {
 
 /**
  * Molded semi-transparent food/chemical-compatible output container
- * with chamfered heel, grip waist, volume ticks, neck collar, and liquid column.
+ * scaled strictly to configurable bottle diameter/height (default ~67 x 138 mm).
  */
 const MoldedContainer: React.FC<{
   position: [number, number, number];
   fillRatio: number;
   liquidColor?: string;
   capped?: boolean;
-}> = ({ position, fillRatio, liquidColor = '#357C20', capped = false }) => {
+  diameterMm?: number;
+  heightMm?: number;
+}> = ({
+  position,
+  fillRatio,
+  liquidColor = '#357C20',
+  capped = false,
+  diameterMm = 67,
+  heightMm = 138,
+}) => {
+  const scaleXZ = diameterMm / 67;
+  const scaleY = heightMm / 138;
+
   const bottleGeom = useMemo(() => {
     const pts = [
       new THREE.Vector2(0.0, 0.0),
@@ -46,7 +63,7 @@ const MoldedContainer: React.FC<{
   const meniscusColor = getMeniscusHighlightColor(liquidColor, 0.28);
 
   return (
-    <group position={position}>
+    <group position={position} scale={[scaleXZ, scaleY, scaleXZ]}>
       <mesh geometry={bottleGeom} castShadow>
         <meshPhysicalMaterial
           color="#f8fafc"
@@ -116,118 +133,255 @@ const MoldedContainer: React.FC<{
   );
 };
 
+/**
+ * 500 mm Laboratory Belt Conveyor with Coupled Mechanical Kinematics:
+ * - Green continuous flat conveyor belt (upper & lower return surfaces)
+ * - Silver T-slot aluminum extrusion frame + two metallic support legs (180 mm deck height)
+ * - Left-side drive roller & right-side idle roller (40 mm diameter) with bearings & right-end tensioners
+ * - External black toothed timing belt transmission on the left side + two metallic timing pulleys + motor
+ * - Three threaded cylindrical M18 position sensors with blue faces on angled metallic brackets + cables
+ * - Downstream stainless collection tray inside the 1000 x 600 mm envelope
+ */
 export const ConveyorAssembly: React.FC<ConveyorAssemblyProps> = ({
   interaction,
   telemetry,
 }) => {
   const brushedTex = useMemo(() => createBrushedMetalTexture(), []);
   const beltTex = useMemo(() => createConveyorBeltTexture(), []);
-  const rollerRefs = useRef<THREE.Mesh[]>([]);
-  const pulleyWheelRef = useRef<THREE.Mesh>(null);
+  const timingBeltTex = useMemo(() => createTimingBeltTexture(), []);
 
-  const length = 1.56; // Continuous conveyor X = -0.80 .. +0.76 (center -0.02)
-  const centerX = -0.02;
-  const width = 0.16;
-  const beltWidth = width - 0.028;
-  const deckY = 0.24;
-  const z = 0.24;
-  const endRollerX = length / 2 - 0.022;
-  const rollerXs = [-endRollerX, -0.42, -0.14, 0.14, 0.42, endRollerX];
-  const legXs = [-0.68, -0.18, 0.26, 0.66];
+  const driveRollerRef = useRef<THREE.Group>(null);
+  const idleRollerRef = useRef<THREE.Group>(null);
+  const drivingPulleyRef = useRef<THREE.Group>(null);
+  const drivenPulleyRef = useRef<THREE.Group>(null);
+  const motorShaftRef = useRef<THREE.Mesh>(null);
 
+  const cfg = telemetry.conveyorConfig;
+  const kin = telemetry.conveyorKinematics;
+
+  const length = cfg.lengthMm / 1000; // 0.500 m provisional
+  const beltWidth = cfg.beltWidthMm / 1000; // 0.120 m provisional
+  const rollerR = cfg.rollerDiameterMm / 2000; // 0.020 m (Ø 40 mm)
+  const deckY = cfg.deckHeightMm / 1000; // 0.180 m floor-to-top-belt
+  const frameWidth = beltWidth + 0.028; // ~148 mm silver extruded side frame span
+
+  const centerX = MACHINE_LAYOUT.conveyorCenterX; // -0.050 m aligned beneath nozzle
+  const z = MACHINE_LAYOUT.conveyorZ; // +0.195 m
+  const endRollerX = Math.max(0.08, length / 2 - rollerR); // ±0.230 m drum centers
+  const rollerAxisY = deckY - rollerR - 0.002; // Top belt surface lands cleanly at deckY
+
+  // Motor & timing pulley geometry on the left drive end
+  const motorDropY = 0.080;
+  const motorCenterY = rollerAxisY - motorDropY; // ~0.078 m
+  const pulleyFrontZ = frameWidth / 2 + 0.016; // +0.090 m local (+0.285 m world < 0.300 m)
+  const drivenPulleyR = Math.max(0.014, 0.020 * (cfg.drivenPulleyTeeth / 24));
+  const drivingPulleyR = Math.max(
+    0.011,
+    drivenPulleyR * (cfg.drivingPulleyTeeth / Math.max(8, cfg.drivenPulleyTeeth))
+  );
+
+  // Physics-coupled animation loop (no geometry or texture allocations inside useFrame)
   useFrame((_, delta) => {
     if (!telemetry.conveyorRunning) return;
-    beltTex.offset.x -= delta * 0.9;
-    rollerRefs.current.forEach((r) => {
-      if (r) r.rotation.z -= delta * 6.0;
-    });
-    if (pulleyWheelRef.current) {
-      pulleyWheelRef.current.rotation.z -= delta * 6.0;
-    }
+    const dRoller = delta * kin.rollerAngularVelRadS;
+    const dMotor = delta * kin.motorAngularVelRadS;
+
+    if (driveRollerRef.current) driveRollerRef.current.rotation.z -= dRoller;
+    if (idleRollerRef.current) idleRollerRef.current.rotation.z -= dRoller;
+    if (drivenPulleyRef.current) drivenPulleyRef.current.rotation.z -= dRoller;
+    if (drivingPulleyRef.current) drivingPulleyRef.current.rotation.z -= dMotor;
+    if (motorShaftRef.current) motorShaftRef.current.rotation.z -= dMotor;
+
+    // Continuous linear UV scroll matching calculated belt velocity (m/s)
+    beltTex.offset.x -= delta * kin.beltVelocityMps * 2.8;
+    timingBeltTex.offset.x -= delta * kin.beltVelocityMps * 3.2;
   });
 
-  // Pneumatic stopper gate extension:
-  // Cylinder mounted at Z = 0.085, piston rod extends in +Z across belt centerline (Z = 0.24)
-  // Retracted stroke: stop blade at Z = 0.165 (clear of container radius 0.034 at Z = 0.24)
-  // Extended stroke: stop blade at Z = 0.232 directly blocking bottle at X = +0.056 (bottle center X=+0.02 + R=0.034)
+  // Pneumatic stopper gate extension: blocking bottle centered at X = -0.050 (right front edge -0.016 m)
   const extendFrac = telemetry.pneumaticGateExtendPct;
-  const gatePlateZ = 0.162 + extendFrac * 0.072; // 0.162 (clear) -> 0.234 (blocking at centerline)
-  const rodLength = 0.075 + extendFrac * 0.072;
+  const gatePlateZ = 0.125 + extendFrac * 0.068; // 0.125 (clear) -> 0.193 (across belt centerline Z = 0.195)
+  const rodLength = 0.055 + extendFrac * 0.068;
+
+  const legXs = [-length * 0.34, length * 0.34];
+  const sensors = [
+    {
+      offsetMm: cfg.infeedSensorOffsetMm,
+      active: telemetry.infeedPresenceDetected,
+      name: 'infeed',
+    },
+    {
+      offsetMm: cfg.fillingSensorOffsetMm,
+      active: telemetry.fillingStationDetected,
+      name: 'filling',
+    },
+    {
+      offsetMm: cfg.outfeedSensorOffsetMm,
+      active: telemetry.outfeedDetected,
+      name: 'outfeed',
+    },
+  ];
+
+  // Downstream tray starts directly after right idle roller outer drum edge
+  const trayStartX = centerX + length / 2 + 0.008;
+  const trayWidthX = 0.210;
+  const trayCenterX = trayStartX + trayWidthX / 2;
 
   return (
     <group>
-      {/* 33. CONTINUOUS FIXED-SPEED FLAT-BELT OUTPUT CONVEYOR + COLLECTION TRAY */}
+      {/* 500 mm LABORATORY CONVEYOR ASSEMBLY */}
       <ComponentModel
         id="conveyor-belt"
-        explodeOffset={[0, 0, 0.08]}
+        explodeOffset={[0, 0, 0.07]}
         interaction={interaction}
       >
         <group position={[centerX, 0, z]}>
-          {/* Continuous top belt surface */}
-          <mesh position={[0, deckY - 0.006, 0]} castShadow receiveShadow>
-            <boxGeometry args={[length - 0.044, 0.01, beltWidth]} />
-            <meshStandardMaterial map={beltTex} roughness={0.74} metalness={0.08} />
+          {/* Green Continuous Top Belt Surface (exact Y = deckY) */}
+          <mesh position={[0, deckY - 0.003, 0]} castShadow receiveShadow>
+            <boxGeometry args={[endRollerX * 2, 0.006, beltWidth]} />
+            <meshStandardMaterial map={beltTex} roughness={0.68} metalness={0.05} />
           </mesh>
-          {/* Rounded end drum belt wraps */}
+
+          {/* Green Lower Return Belt Surface */}
+          <mesh position={[0, rollerAxisY - rollerR + 0.003, 0]} receiveShadow>
+            <boxGeometry args={[endRollerX * 2, 0.005, beltWidth - 0.004]} />
+            <meshStandardMaterial map={beltTex} roughness={0.78} metalness={0.04} />
+          </mesh>
+
+          {/* Green Belt Wraps Around Left Drive Roller & Right Idle Roller */}
           {[-endRollerX, endRollerX].map((bx, bi) => (
             <mesh
               key={`wrap-${bi}`}
-              position={[bx, deckY - 0.021, 0]}
+              position={[bx, rollerAxisY, 0]}
               rotation={[Math.PI / 2, 0, 0]}
               castShadow
             >
-              <cylinderGeometry args={[0.02, 0.02, beltWidth, 24]} />
-              <meshStandardMaterial color="#1f2937" roughness={0.76} metalness={0.06} />
+              <cylinderGeometry args={[rollerR + 0.001, rollerR + 0.001, beltWidth, 24]} />
+              <meshStandardMaterial map={beltTex} roughness={0.70} metalness={0.05} />
             </mesh>
           ))}
-          {/* Stainless slider bed */}
-          <mesh position={[0, deckY - 0.014, 0]} receiveShadow>
-            <boxGeometry args={[length - 0.052, 0.006, beltWidth - 0.004]} />
+
+          {/* Stainless Steel Slider Bed Supporting Upper Belt */}
+          <mesh position={[0, deckY - 0.009, 0]} receiveShadow>
+            <boxGeometry args={[endRollerX * 2 - 0.015, 0.005, beltWidth - 0.004]} />
             <meshStandardMaterial color="#94a3b8" metalness={0.84} roughness={0.3} />
           </mesh>
-          {/* Return belt */}
-          <mesh position={[0, deckY - 0.038, 0]}>
-            <boxGeometry args={[length - 0.052, 0.006, beltWidth - 0.006]} />
-            <meshStandardMaterial color="#111827" roughness={0.85} />
-          </mesh>
 
-          {/* Rollers & pillow blocks */}
-          {rollerXs.map((rx, idx) => {
-            const isEnd = idx === 0 || idx === rollerXs.length - 1;
-            const rRadius = isEnd ? 0.0175 : 0.01;
-            const rY = isEnd ? deckY - 0.021 : deckY - 0.038;
-            return (
-              <group key={idx} position={[rx, rY, 0]}>
-                <mesh
-                  ref={(el) => {
-                    if (el) rollerRefs.current[idx] = el;
-                  }}
-                  rotation={[Math.PI / 2, 0, 0]}
-                  castShadow
-                >
-                  <cylinderGeometry args={[rRadius, rRadius, beltWidth + 0.008, 20]} />
+          {/* Left-Side Drive Roller (Ø 40 mm) & Right-Side Idle Roller (Ø 40 mm) */}
+          {[
+            { x: -endRollerX, isDrive: true, ref: driveRollerRef },
+            { x: endRollerX, isDrive: false, ref: idleRollerRef },
+          ].map(({ x: rx, isDrive, ref }, idx) => (
+            <group key={`roller-${idx}`} position={[rx, rollerAxisY, 0]}>
+              <group ref={ref}>
+                <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
+                  <cylinderGeometry args={[rollerR - 0.002, rollerR - 0.002, beltWidth + 0.006, 22]} />
                   <meshStandardMaterial color="#cbd5e1" metalness={0.9} roughness={0.22} />
                 </mesh>
-                <mesh rotation={[Math.PI / 2, 0, 0]}>
-                  <cylinderGeometry args={[0.005, 0.005, width + 0.016, 12]} />
-                  <meshStandardMaterial color="#475569" metalness={0.85} roughness={0.35} />
+                {/* Keyway rotation index marker on roller end so spin is visually clear */}
+                <mesh position={[rollerR * 0.55, 0, beltWidth / 2 + 0.004]}>
+                  <boxGeometry args={[0.006, 0.006, 0.004]} />
+                  <meshStandardMaterial color="#334155" roughness={0.4} />
                 </mesh>
-                {isEnd &&
-                  [-width / 2 - 0.007, width / 2 + 0.007].map((pz, pi) => (
-                    <mesh key={pi} position={[0, 0, pz]} castShadow>
-                      <boxGeometry args={[0.024, 0.024, 0.01]} />
-                      <meshStandardMaterial color="#334155" metalness={0.75} roughness={0.4} />
-                    </mesh>
-                  ))}
               </group>
+
+              {/* Stainless Roller Shaft (extends forward on left drive roller for timing pulley) */}
+              <mesh
+                position={[0, 0, isDrive ? 0.012 : 0]}
+                rotation={[Math.PI / 2, 0, 0]}
+                castShadow
+              >
+                <cylinderGeometry
+                  args={[0.006, 0.006, frameWidth + (isDrive ? 0.044 : 0.020), 14]}
+                />
+                <meshStandardMaterial color="#e2e8f0" metalness={0.92} roughness={0.2} />
+              </mesh>
+
+              {/* Flanged Bearing Housings & Mounting Plates on Both Sides */}
+              {[-frameWidth / 2 - 0.007, frameWidth / 2 + 0.007].map((pz, pi) => (
+                <group key={pi} position={[0, 0, pz]}>
+                  <mesh castShadow>
+                    <boxGeometry args={[0.026, 0.026, 0.010]} />
+                    <meshStandardMaterial color="#334155" metalness={0.75} roughness={0.4} />
+                  </mesh>
+                  <mesh rotation={[Math.PI / 2, 0, 0]}>
+                    <cylinderGeometry args={[0.009, 0.009, 0.012, 14]} />
+                    <meshStandardMaterial color="#94a3b8" metalness={0.85} roughness={0.28} />
+                  </mesh>
+                </group>
+              ))}
+
+              {/* Belt Tension Adjustment Screws & Slotted Blocks on Right Idle Roller */}
+              {!isDrive &&
+                [-frameWidth / 2 - 0.007, frameWidth / 2 + 0.007].map((pz, ti) => (
+                  <group key={`tens-${ti}`} position={[0.020, 0, pz]}>
+                    <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
+                      <cylinderGeometry args={[0.0032, 0.0032, 0.024, 10]} />
+                      <meshStandardMaterial color="#cbd5e1" metalness={0.9} roughness={0.25} />
+                    </mesh>
+                    <mesh position={[0.012, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+                      <cylinderGeometry args={[0.0055, 0.0055, 0.006, 6]} />
+                      <meshStandardMaterial color="#475569" metalness={0.8} roughness={0.35} />
+                    </mesh>
+                  </group>
+                ))}
+            </group>
+          ))}
+
+          {/* External Left-Side Driven Timing Pulley + Black Toothed Timing Belt Transmission */}
+          <group position={[-endRollerX, rollerAxisY, pulleyFrontZ]}>
+            <group ref={drivenPulleyRef}>
+              <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
+                <cylinderGeometry args={[drivenPulleyR, drivenPulleyR, 0.014, 24]} />
+                <meshStandardMaterial color="#cbd5e1" metalness={0.92} roughness={0.22} />
+              </mesh>
+              <mesh position={[0, 0, 0.008]} rotation={[Math.PI / 2, 0, 0]}>
+                <cylinderGeometry args={[drivenPulleyR + 0.003, drivenPulleyR + 0.003, 0.002, 24]} />
+                <meshStandardMaterial color="#94a3b8" metalness={0.88} roughness={0.25} />
+              </mesh>
+              <mesh position={[drivenPulleyR * 0.55, 0, 0.009]}>
+                <boxGeometry args={[0.005, 0.005, 0.003]} />
+                <meshStandardMaterial color="#C8102E" roughness={0.4} />
+              </mesh>
+            </group>
+          </group>
+
+          {/* Black Toothed Timing Belt Runs (vertical strands linking driven & driving pulleys) */}
+          {[-1, 1].map((side, bi) => {
+            const xOff =
+              side * ((drivenPulleyR + drivingPulleyR) / 2);
+            const tiltZ =
+              side * Math.atan2(drivenPulleyR - drivingPulleyR, motorDropY);
+            return (
+              <mesh
+                key={`tbelt-${bi}`}
+                position={[-endRollerX + xOff, rollerAxisY - motorDropY / 2, pulleyFrontZ]}
+                rotation={[0, 0, tiltZ]}
+                castShadow
+              >
+                <boxGeometry args={[0.0045, motorDropY + 0.004, 0.011]} />
+                <meshStandardMaterial map={timingBeltTex} roughness={0.82} />
+              </mesh>
             );
           })}
+          {/* Upper & lower toothed timing belt pulley wraps */}
+          <mesh position={[-endRollerX, rollerAxisY, pulleyFrontZ]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry
+              args={[drivenPulleyR + 0.0022, drivenPulleyR + 0.0022, 0.011, 24, 1, true, Math.PI, Math.PI]}
+            />
+            <meshStandardMaterial map={timingBeltTex} roughness={0.82} side={THREE.DoubleSide} />
+          </mesh>
+          <mesh position={[-endRollerX, motorCenterY, pulleyFrontZ]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry
+              args={[drivingPulleyR + 0.0022, drivingPulleyR + 0.0022, 0.011, 24, 1, true, 0, Math.PI]}
+            />
+            <meshStandardMaterial map={timingBeltTex} roughness={0.82} side={THREE.DoubleSide} />
+          </mesh>
 
-          {/* Extruded C-channel side frames + adjustable dual stainless container guide rails */}
-          {[-width / 2, width / 2].map((sz, i) => (
-            <group key={`side-${i}`} position={[0, deckY - 0.024, sz]}>
+          {/* Silver Aluminium Extrusion Side Frames + Adjustable Guide Rails */}
+          {[-frameWidth / 2, frameWidth / 2].map((sz, i) => (
+            <group key={`side-${i}`} position={[0, rollerAxisY, sz]}>
               <mesh castShadow receiveShadow>
-                <boxGeometry args={[length, 0.054, 0.012]} />
+                <boxGeometry args={[length, 0.044, 0.012]} />
                 <meshStandardMaterial
                   color="#cbd5e1"
                   metalness={0.84}
@@ -235,61 +389,52 @@ export const ConveyorAssembly: React.FC<ConveyorAssemblyProps> = ({
                   roughnessMap={brushedTex}
                 />
               </mesh>
-              <mesh position={[0, 0.025, sz > 0 ? -0.005 : 0.005]}>
-                <boxGeometry args={[length, 0.006, 0.018]} />
+              {/* T-slot top & bottom silver ribs */}
+              <mesh position={[0, 0.019, sz > 0 ? 0.004 : -0.004]}>
+                <boxGeometry args={[length, 0.005, 0.006]} />
                 <meshStandardMaterial color="#94a3b8" metalness={0.82} roughness={0.32} />
               </mesh>
-              <mesh position={[0, -0.025, sz > 0 ? -0.005 : 0.005]}>
-                <boxGeometry args={[length, 0.006, 0.018]} />
+              <mesh position={[0, -0.019, sz > 0 ? 0.004 : -0.004]}>
+                <boxGeometry args={[length, 0.005, 0.006]} />
                 <meshStandardMaterial color="#94a3b8" metalness={0.82} roughness={0.32} />
               </mesh>
-              {/* Dual stainless guide rods */}
+              {/* Compact stainless lateral guide rods keeping bottles centered on 120 mm belt */}
               <mesh
-                position={[0, 0.072, sz > 0 ? -0.016 : 0.016]}
+                position={[0, 0.056, sz > 0 ? -0.022 : 0.022]}
                 rotation={[0, 0, Math.PI / 2]}
                 castShadow
               >
-                <cylinderGeometry args={[0.0038, 0.0038, length - 0.032, 12]} />
+                <cylinderGeometry args={[0.0032, 0.0032, length - 0.025, 12]} />
                 <meshStandardMaterial color="#e2e8f0" metalness={0.94} roughness={0.18} />
               </mesh>
-              <mesh position={[0, 0.044, sz > 0 ? -0.016 : 0.016]} rotation={[0, 0, Math.PI / 2]}>
-                <cylinderGeometry args={[0.003, 0.003, length - 0.032, 10]} />
-                <meshStandardMaterial color="#94a3b8" metalness={0.88} roughness={0.25} />
-              </mesh>
-              {[-0.68, -0.25, 0.22, 0.68].map((gx, gi) => (
-                <group key={gi} position={[gx, 0.048, sz > 0 ? -0.008 : 0.008]}>
-                  <mesh castShadow>
-                    <cylinderGeometry args={[0.0045, 0.0045, 0.056, 10]} />
-                    <meshStandardMaterial color="#64748b" metalness={0.82} roughness={0.32} />
-                  </mesh>
-                  <mesh position={[0, 0.022, sz > 0 ? -0.006 : 0.006]}>
-                    <boxGeometry args={[0.014, 0.014, 0.018]} />
-                    <meshStandardMaterial color="#1e293b" roughness={0.45} />
-                  </mesh>
-                </group>
+              {[-0.18, 0.18].map((gx, gi) => (
+                <mesh key={gi} position={[gx, 0.038, sz > 0 ? -0.012 : 0.012]} castShadow>
+                  <cylinderGeometry args={[0.004, 0.004, 0.040, 10]} />
+                  <meshStandardMaterial color="#64748b" metalness={0.82} roughness={0.32} />
+                </mesh>
               ))}
             </group>
           ))}
 
-          {/* Conveyor Support Legs & Cross-Braces */}
+          {/* Two Metallic Support Legs (Left & Right H-Columns) Reaching Y = 0 Floor */}
           {legXs.map((lx, li) => (
             <group key={`cleg-${li}`} position={[lx, 0, 0]}>
-              <mesh position={[0, deckY - 0.046, 0]} castShadow>
-                <boxGeometry args={[0.026, 0.018, width - 0.008]} />
+              <mesh position={[0, rollerAxisY - 0.028, 0]} castShadow>
+                <boxGeometry args={[0.024, 0.014, frameWidth - 0.006]} />
                 <meshStandardMaterial color="#64748b" metalness={0.78} roughness={0.35} />
               </mesh>
-              <mesh position={[0, 0.072, 0]} castShadow>
-                <boxGeometry args={[0.022, 0.022, width - 0.02]} />
+              <mesh position={[0, 0.055, 0]} castShadow>
+                <boxGeometry args={[0.020, 0.018, frameWidth - 0.016]} />
                 <meshStandardMaterial color="#64748b" metalness={0.78} roughness={0.38} />
               </mesh>
-              {[-width / 2 + 0.012, width / 2 - 0.012].map((lz, lzi) => (
+              {[-frameWidth / 2 + 0.010, frameWidth / 2 - 0.010].map((lz, lzi) => (
                 <group key={`leg-${li}-${lzi}`} position={[0, 0, lz]}>
-                  <mesh position={[0, (deckY - 0.046) / 2 + 0.014, 0]} castShadow>
-                    <boxGeometry args={[0.026, deckY - 0.042, 0.026]} />
+                  <mesh position={[0, (rollerAxisY - 0.026) / 2 + 0.008, 0]} castShadow>
+                    <boxGeometry args={[0.024, rollerAxisY - 0.030, 0.024]} />
                     <meshStandardMaterial color="#94a3b8" metalness={0.82} roughness={0.32} />
                   </mesh>
-                  <mesh position={[0, 0.007, 0]} receiveShadow>
-                    <cylinderGeometry args={[0.019, 0.021, 0.014, 16]} />
+                  <mesh position={[0, 0.006, 0]} receiveShadow>
+                    <cylinderGeometry args={[0.016, 0.018, 0.012, 16]} />
                     <meshStandardMaterial color="#1f2937" roughness={0.85} />
                   </mesh>
                 </group>
@@ -298,10 +443,10 @@ export const ConveyorAssembly: React.FC<ConveyorAssemblyProps> = ({
           ))}
         </group>
 
-        {/* Stainless Output Collection Tray at discharge end (X = +0.76..+1.08) */}
-        <group position={[0.92, 0, z]}>
-          <mesh position={[0, 0.232, 0]} castShadow receiveShadow>
-            <boxGeometry args={[0.32, 0.016, 0.21]} />
+        {/* Compact Downstream Stainless Collection Tray (X = +208..+418 mm within 1000 mm skid) */}
+        <group position={[trayCenterX, 0, z]}>
+          <mesh position={[0, deckY - 0.008, 0]} castShadow receiveShadow>
+            <boxGeometry args={[trayWidthX, 0.012, 0.168]} />
             <meshStandardMaterial
               color="#cbd5e1"
               metalness={0.85}
@@ -309,29 +454,29 @@ export const ConveyorAssembly: React.FC<ConveyorAssemblyProps> = ({
               roughnessMap={brushedTex}
             />
           </mesh>
-          <mesh position={[0, 0.2395, 0]} receiveShadow>
-            <boxGeometry args={[0.30, 0.002, 0.19]} />
+          <mesh position={[0, deckY - 0.001, 0]} receiveShadow>
+            <boxGeometry args={[trayWidthX - 0.014, 0.002, 0.152]} />
             <meshStandardMaterial color="#1e293b" roughness={0.82} />
           </mesh>
-          <mesh position={[0.155, 0.256, 0]} castShadow>
-            <boxGeometry args={[0.01, 0.036, 0.21]} />
+          <mesh position={[trayWidthX / 2 - 0.005, deckY + 0.012, 0]} castShadow>
+            <boxGeometry args={[0.008, 0.030, 0.168]} />
             <meshStandardMaterial color="#64748b" metalness={0.82} roughness={0.32} />
           </mesh>
-          {[-0.10, 0.10].map((tz, i) => (
-            <mesh key={i} position={[0, 0.256, tz]} castShadow>
-              <boxGeometry args={[0.32, 0.036, 0.01]} />
+          {[-0.080, 0.080].map((tz, i) => (
+            <mesh key={i} position={[0, deckY + 0.012, tz]} castShadow>
+              <boxGeometry args={[trayWidthX, 0.030, 0.008]} />
               <meshStandardMaterial color="#64748b" metalness={0.82} roughness={0.32} />
             </mesh>
           ))}
-          {[-0.12, 0.12].map((tx, xi) =>
-            [-0.08, 0.08].map((tz, zi) => (
+          {[-0.075, 0.075].map((tx, xi) =>
+            [-0.064, 0.064].map((tz, zi) => (
               <group key={`tleg-${xi}-${zi}`} position={[tx, 0, tz]}>
-                <mesh position={[0, 0.116, 0]} castShadow>
-                  <boxGeometry args={[0.022, 0.22, 0.022]} />
+                <mesh position={[0, (deckY - 0.014) / 2 + 0.006, 0]} castShadow>
+                  <boxGeometry args={[0.018, deckY - 0.016, 0.018]} />
                   <meshStandardMaterial color="#94a3b8" metalness={0.8} roughness={0.34} />
                 </mesh>
-                <mesh position={[0, 0.007, 0]}>
-                  <cylinderGeometry args={[0.017, 0.019, 0.014, 14]} />
+                <mesh position={[0, 0.006, 0]}>
+                  <cylinderGeometry args={[0.014, 0.016, 0.012, 14]} />
                   <meshStandardMaterial color="#1f2937" roughness={0.85} />
                 </mesh>
               </group>
@@ -340,91 +485,109 @@ export const ConveyorAssembly: React.FC<ConveyorAssemblyProps> = ({
         </group>
 
         <FlowArrow
-          position={[-0.45, 0.265, 0.35]}
-          direction={[1, 0, 0]}
-          color="#0284c7"
-          active={telemetry.conveyorRunning}
-        />
-        <FlowArrow
-          position={[0.45, 0.265, 0.35]}
+          position={[centerX - 0.14, deckY + 0.025, z + 0.082]}
           direction={[1, 0, 0]}
           color="#16a34a"
           active={telemetry.conveyorRunning}
+          scale={0.82}
+        />
+        <FlowArrow
+          position={[centerX + 0.14, deckY + 0.025, z + 0.082]}
+          direction={[1, 0, 0]}
+          color="#16a34a"
+          active={telemetry.conveyorRunning}
+          scale={0.82}
         />
       </ComponentModel>
 
-      {/* 34. FIXED-SPEED GEARED CONVEYOR MOTOR (No Servo / No VFD) */}
+      {/* FIXED-SPEED GEARED CONVEYOR MOTOR + DRIVING TIMING PULLEY (No VFD / No Servo) */}
       <ComponentModel
         id="conveyor-motor"
-        explodeOffset={[-0.10, -0.04, 0.04]}
+        explodeOffset={[-0.08, -0.04, 0.04]}
         interaction={interaction}
       >
-        <group position={[-0.72, 0.168, 0.15]}>
-          <mesh userData={{ isHitBox: true }}>
-            <boxGeometry args={[0.14, 0.09, 0.11]} />
+        <group position={[centerX - endRollerX, motorCenterY, z]}>
+          <mesh position={[0, 0, 0.02]} userData={{ isHitBox: true }}>
+            <boxGeometry args={[0.10, 0.085, 0.16]} />
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />
           </mesh>
-          {/* Geared head */}
-          <mesh position={[0.035, 0.005, 0]} castShadow>
-            <boxGeometry args={[0.052, 0.056, 0.056]} />
+          {/* Motor mounting plate attached to left drive leg/frame */}
+          <mesh position={[0.032, 0.026, frameWidth / 2 - 0.005]} castShadow>
+            <boxGeometry args={[0.056, 0.072, 0.010]} />
             <meshStandardMaterial color="#64748b" metalness={0.82} roughness={0.32} />
           </mesh>
-          {/* Motor barrel */}
-          <mesh position={[-0.025, 0, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
-            <cylinderGeometry args={[0.028, 0.028, 0.075, 22]} />
+          {/* Cylindrical geared motor barrel pointing along Z behind driving pulley */}
+          <mesh position={[0, 0, 0.005]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+            <cylinderGeometry args={[0.026, 0.026, 0.078, 22]} />
             <meshStandardMaterial color="#1e293b" metalness={0.62} roughness={0.4} />
           </mesh>
-          {/* Terminal box & contactor-fed status LED */}
-          <mesh position={[-0.02, 0.033, 0]} castShadow>
-            <boxGeometry args={[0.032, 0.018, 0.032]} />
+          {/* Aluminum gearbox head */}
+          <mesh position={[0, 0, 0.052]} castShadow>
+            <boxGeometry args={[0.050, 0.050, 0.028]} />
+            <meshStandardMaterial color="#94a3b8" metalness={0.82} roughness={0.3} />
+          </mesh>
+          {/* Terminal box & active status LED */}
+          <mesh position={[-0.026, 0.015, -0.005]} castShadow>
+            <boxGeometry args={[0.018, 0.024, 0.028]} />
             <meshStandardMaterial color="#334155" roughness={0.48} />
           </mesh>
-          <mesh position={[-0.02, 0.044, 0]}>
-            <sphereGeometry args={[0.0045, 10, 10]} />
+          <mesh position={[-0.026, 0.029, -0.005]}>
+            <sphereGeometry args={[0.004, 10, 10]} />
             <meshStandardMaterial
               color={telemetry.conveyorRunning ? '#22c55e' : '#64748b'}
               emissive={telemetry.conveyorRunning ? '#22c55e' : '#000000'}
               emissiveIntensity={telemetry.conveyorRunning ? 1.3 : 0}
             />
           </mesh>
-          {/* Side drive guard linking motor to left conveyor drum */}
+          {/* Driving shaft + Metallic Driving Timing Pulley aligned directly beneath driven pulley */}
           <mesh
-            ref={pulleyWheelRef}
-            position={[0.02, 0.03, 0.025]}
-            rotation={[0.45, 0, 0]}
-            castShadow
+            ref={motorShaftRef}
+            position={[0, 0, (0.066 + pulleyFrontZ) / 2]}
+            rotation={[Math.PI / 2, 0, 0]}
           >
-            <boxGeometry args={[0.055, 0.055, 0.02]} />
-            <meshStandardMaterial color="#334155" metalness={0.7} roughness={0.38} />
+            <cylinderGeometry args={[0.005, 0.005, pulleyFrontZ - 0.048, 12]} />
+            <meshStandardMaterial color="#e2e8f0" metalness={0.92} roughness={0.2} />
           </mesh>
+          <group ref={drivingPulleyRef} position={[0, 0, pulleyFrontZ]}>
+            <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
+              <cylinderGeometry args={[drivingPulleyR, drivingPulleyR, 0.014, 24]} />
+              <meshStandardMaterial color="#cbd5e1" metalness={0.92} roughness={0.22} />
+            </mesh>
+            <mesh position={[0, 0, 0.008]} rotation={[Math.PI / 2, 0, 0]}>
+              <cylinderGeometry args={[drivingPulleyR + 0.003, drivingPulleyR + 0.003, 0.002, 24]} />
+              <meshStandardMaterial color="#94a3b8" metalness={0.88} roughness={0.25} />
+            </mesh>
+            <mesh position={[drivingPulleyR * 0.52, 0, 0.009]}>
+              <boxGeometry args={[0.004, 0.004, 0.003]} />
+              <meshStandardMaterial color="#2563eb" roughness={0.4} />
+            </mesh>
+          </group>
         </group>
       </ComponentModel>
 
-      {/* 38. FRL AIR PREPARATION UNIT (Filter, Regulator, Lubricator + Pressure Gauge & Lockout) */}
+      {/* FRL AIR PREPARATION UNIT */}
       <ComponentModel
         id="frl-unit"
-        explodeOffset={[-0.08, -0.04, 0.06]}
+        explodeOffset={[-0.06, -0.03, 0.05]}
         interaction={interaction}
       >
-        <group position={[-0.24, 0.135, 0.08]}>
+        <group position={[-0.225, 0.095, 0.070]}>
           <mesh userData={{ isHitBox: true }}>
-            <boxGeometry args={[0.10, 0.11, 0.07]} />
+            <boxGeometry args={[0.088, 0.092, 0.062]} />
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />
           </mesh>
-          {/* Mounting bracket */}
-          <mesh position={[0, 0.032, -0.022]} castShadow>
-            <boxGeometry args={[0.095, 0.045, 0.01]} />
+          <mesh position={[0, 0.026, -0.018]} castShadow>
+            <boxGeometry args={[0.082, 0.038, 0.009]} />
             <meshStandardMaterial color="#64748b" metalness={0.82} roughness={0.35} />
           </mesh>
-          {/* Filter + Regulator + Lubricator header blocks */}
-          {[-0.025, 0.025].map((fx, i) => (
+          {[-0.022, 0.022].map((fx, i) => (
             <group key={i} position={[fx, 0, 0]}>
-              <mesh position={[0, 0.02, 0]} castShadow>
-                <boxGeometry args={[0.028, 0.024, 0.028]} />
+              <mesh position={[0, 0.018, 0]} castShadow>
+                <boxGeometry args={[0.024, 0.020, 0.024]} />
                 <meshStandardMaterial color="#334155" metalness={0.5} roughness={0.4} />
               </mesh>
-              <mesh position={[0, -0.015, 0]}>
-                <cylinderGeometry args={[0.012, 0.011, 0.044, 14]} />
+              <mesh position={[0, -0.012, 0]}>
+                <cylinderGeometry args={[0.010, 0.009, 0.036, 14]} />
                 <meshPhysicalMaterial
                   color="#f8fafc"
                   transparent
@@ -435,45 +598,42 @@ export const ConveyorAssembly: React.FC<ConveyorAssemblyProps> = ({
               </mesh>
             </group>
           ))}
-          {/* Regulator top knob + pressure gauge */}
-          <mesh position={[-0.025, 0.042, 0]} castShadow>
-            <cylinderGeometry args={[0.01, 0.01, 0.018, 12]} />
+          <mesh position={[-0.022, 0.036, 0]} castShadow>
+            <cylinderGeometry args={[0.009, 0.009, 0.015, 12]} />
             <meshStandardMaterial color="#1e293b" roughness={0.45} />
           </mesh>
-          <mesh position={[-0.025, 0.022, 0.02]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.011, 0.011, 0.008, 16]} />
+          <mesh position={[-0.022, 0.018, 0.016]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.009, 0.009, 0.007, 16]} />
             <meshStandardMaterial color="#f8fafc" roughness={0.3} />
           </mesh>
-          {/* Red/Yellow pneumatic lockout slide */}
-          <mesh position={[-0.052, 0.02, 0]}>
-            <boxGeometry args={[0.02, 0.016, 0.022]} />
+          <mesh position={[-0.044, 0.018, 0]}>
+            <boxGeometry args={[0.018, 0.014, 0.018]} />
             <meshStandardMaterial color="#eab308" roughness={0.4} />
           </mesh>
         </group>
       </ComponentModel>
 
-      {/* 37. 5/2 SOLENOID DIRECTIONAL VALVE */}
+      {/* 5/2 SOLENOID DIRECTIONAL VALVE */}
       <ComponentModel
         id="solenoid-valve-5-2"
-        explodeOffset={[-0.04, -0.04, 0.06]}
+        explodeOffset={[-0.03, -0.03, 0.05]}
         interaction={interaction}
       >
-        <group position={[-0.10, 0.14, 0.08]}>
+        <group position={[-0.115, 0.095, 0.070]}>
           <mesh userData={{ isHitBox: true }}>
-            <boxGeometry args={[0.09, 0.06, 0.06]} />
+            <boxGeometry args={[0.080, 0.052, 0.052]} />
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />
           </mesh>
           <mesh castShadow>
-            <boxGeometry args={[0.052, 0.028, 0.026]} />
+            <boxGeometry args={[0.046, 0.024, 0.024]} />
             <meshStandardMaterial color="#cbd5e1" metalness={0.86} roughness={0.28} />
           </mesh>
-          {/* 24V DC Solenoid Pilot Coil */}
-          <mesh position={[-0.036, 0.002, 0]} castShadow>
-            <boxGeometry args={[0.022, 0.024, 0.022]} />
+          <mesh position={[-0.032, 0.002, 0]} castShadow>
+            <boxGeometry args={[0.020, 0.022, 0.020]} />
             <meshStandardMaterial color="#1e293b" roughness={0.45} />
           </mesh>
-          <mesh position={[-0.036, 0.016, 0]}>
-            <sphereGeometry args={[0.004, 10, 10]} />
+          <mesh position={[-0.032, 0.014, 0]}>
+            <sphereGeometry args={[0.0038, 10, 10]} />
             <meshStandardMaterial
               color={telemetry.pneumatic52Energized ? '#22c55e' : '#f59e0b'}
               emissive={telemetry.pneumatic52Energized ? '#22c55e' : '#000000'}
@@ -483,65 +643,61 @@ export const ConveyorAssembly: React.FC<ConveyorAssemblyProps> = ({
         </group>
       </ComponentModel>
 
-      {/* 35. PNEUMATIC DOUBLE-ACTING CYLINDER (Mounted behind Conveyor Filling Station) */}
+      {/* PNEUMATIC DOUBLE-ACTING CYLINDER (Mounted behind filling station at X = -15 mm) */}
       <ComponentModel
         id="pneumatic-cylinder"
-        explodeOffset={[0.04, 0.06, -0.06]}
+        explodeOffset={[0.03, 0.05, -0.05]}
         interaction={interaction}
       >
-        <group position={[0.056, 0.278, 0.085]}>
+        <group position={[-0.015, deckY + 0.032, 0.075]}>
           <mesh userData={{ isHitBox: true }}>
-            <boxGeometry args={[0.075, 0.07, 0.11]} />
+            <boxGeometry args={[0.068, 0.065, 0.095]} />
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />
           </mesh>
-          {/* Rigid support stanchion from floor */}
-          <mesh position={[0, -0.14, -0.015]} castShadow>
-            <boxGeometry args={[0.03, 0.25, 0.028]} />
+          <mesh position={[0, -0.105, -0.012]} castShadow>
+            <boxGeometry args={[0.024, 0.195, 0.024]} />
             <meshStandardMaterial color="#64748b" metalness={0.78} roughness={0.38} />
           </mesh>
-          {/* Aluminum ISO cylinder barrel */}
           <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
-            <cylinderGeometry args={[0.018, 0.018, 0.075, 16]} />
+            <cylinderGeometry args={[0.016, 0.016, 0.068, 16]} />
             <meshStandardMaterial color="#cbd5e1" metalness={0.86} roughness={0.26} />
           </mesh>
-          {/* Front & rear anodized end caps */}
-          {[-0.038, 0.038].map((cz, ci) => (
+          {[-0.034, 0.034].map((cz, ci) => (
             <mesh key={ci} position={[0, 0, cz]} castShadow>
-              <boxGeometry args={[0.038, 0.038, 0.012]} />
+              <boxGeometry args={[0.034, 0.034, 0.010]} />
               <meshStandardMaterial color="#334155" metalness={0.65} roughness={0.35} />
             </mesh>
           ))}
-          {/* Extending chrome piston rod */}
           <mesh
-            position={[0, 0, 0.038 + rodLength / 2]}
+            position={[0, 0, 0.034 + rodLength / 2]}
             rotation={[Math.PI / 2, 0, 0]}
             castShadow
           >
-            <cylinderGeometry args={[0.0055, 0.0055, rodLength, 14]} />
+            <cylinderGeometry args={[0.005, 0.005, rodLength, 14]} />
             <meshStandardMaterial color="#f1f5f9" metalness={0.95} roughness={0.14} />
           </mesh>
         </group>
       </ComponentModel>
 
-      {/* 39. FLOW-CONTROL THROTTLE VALVES (On Cylinder Extend & Retract Ports) */}
+      {/* FLOW-CONTROL THROTTLE VALVES */}
       <ComponentModel
         id="flow-control-valves"
-        explodeOffset={[0.04, 0.10, -0.04]}
+        explodeOffset={[0.03, 0.08, -0.03]}
         interaction={interaction}
       >
-        <group position={[0.056, 0.304, 0.085]}>
+        <group position={[-0.015, deckY + 0.056, 0.075]}>
           <mesh userData={{ isHitBox: true }}>
-            <boxGeometry args={[0.05, 0.036, 0.085]} />
+            <boxGeometry args={[0.044, 0.032, 0.075]} />
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />
           </mesh>
-          {[-0.03, 0.03].map((fz, fi) => (
+          {[-0.026, 0.026].map((fz, fi) => (
             <group key={fi} position={[0, 0, fz]}>
               <mesh castShadow>
-                <cylinderGeometry args={[0.006, 0.006, 0.016, 12]} />
+                <cylinderGeometry args={[0.0055, 0.0055, 0.014, 12]} />
                 <meshStandardMaterial color="#eab308" metalness={0.8} roughness={0.3} />
               </mesh>
-              <mesh position={[0, 0.011, 0]}>
-                <cylinderGeometry args={[0.0045, 0.0045, 0.008, 10]} />
+              <mesh position={[0, 0.010, 0]}>
+                <cylinderGeometry args={[0.004, 0.004, 0.007, 10]} />
                 <meshStandardMaterial color="#2563eb" roughness={0.4} />
               </mesh>
             </group>
@@ -549,28 +705,28 @@ export const ConveyorAssembly: React.FC<ConveyorAssemblyProps> = ({
         </group>
       </ComponentModel>
 
-      {/* 40. PNEUMATIC CYLINDER POSITION SENSORS (Retracted & Extended Reed Switches) */}
+      {/* PNEUMATIC CYLINDER POSITION SENSORS (Reed Switches) */}
       <ComponentModel
         id="cylinder-position-sensors"
-        explodeOffset={[0.10, 0.06, -0.04]}
+        explodeOffset={[0.08, 0.05, -0.03]}
         interaction={interaction}
       >
-        <group position={[0.078, 0.278, 0.085]}>
+        <group position={[0.004, deckY + 0.032, 0.075]}>
           <mesh userData={{ isHitBox: true }}>
-            <boxGeometry args={[0.036, 0.04, 0.085]} />
+            <boxGeometry args={[0.032, 0.036, 0.075]} />
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />
           </mesh>
           {[
-            { zOff: -0.022, active: telemetry.gateRetractedSensor },
-            { zOff: 0.022, active: telemetry.gateExtendedSensor },
+            { zOff: -0.020, active: telemetry.gateRetractedSensor },
+            { zOff: 0.020, active: telemetry.gateExtendedSensor },
           ].map(({ zOff, active }, idx) => (
             <group key={idx} position={[0, 0, zOff]}>
               <mesh castShadow>
-                <boxGeometry args={[0.01, 0.012, 0.022]} />
+                <boxGeometry args={[0.009, 0.010, 0.020]} />
                 <meshStandardMaterial color="#1e293b" roughness={0.45} />
               </mesh>
-              <mesh position={[0.006, 0, 0]}>
-                <sphereGeometry args={[0.0035, 10, 10]} />
+              <mesh position={[0.005, 0, 0]}>
+                <sphereGeometry args={[0.0032, 10, 10]} />
                 <meshStandardMaterial
                   color={active ? '#22c55e' : '#64748b'}
                   emissive={active ? '#22c55e' : '#000000'}
@@ -582,103 +738,124 @@ export const ConveyorAssembly: React.FC<ConveyorAssemblyProps> = ({
         </group>
       </ComponentModel>
 
-      {/* 36. PNEUMATIC STOPPER GATE (& Optional Upstream Accumulation Gate) */}
+      {/* PNEUMATIC STOPPER GATE */}
       <ComponentModel
         id="stopper-gate"
-        explodeOffset={[0.06, 0.08, 0.08]}
+        explodeOffset={[0.05, 0.06, 0.06]}
         interaction={interaction}
       >
-        {/* Cushioned main filling-station stopper arm moved dynamically by piston rod */}
-        <group position={[0.056, 0.278, gatePlateZ]}>
+        <group position={[-0.015, deckY + 0.032, gatePlateZ]}>
           <mesh userData={{ isHitBox: true }}>
-            <boxGeometry args={[0.06, 0.05, 0.05]} />
+            <boxGeometry args={[0.055, 0.045, 0.045]} />
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />
           </mesh>
-          {/* Steel stopper arm */}
           <mesh castShadow>
-            <boxGeometry args={[0.016, 0.036, 0.032]} />
+            <boxGeometry args={[0.014, 0.032, 0.028]} />
             <meshStandardMaterial color="#cbd5e1" metalness={0.88} roughness={0.24} />
           </mesh>
-          {/* Cushioned red/black impact bumper facing incoming container */}
-          <mesh position={[-0.01, 0, 0]} castShadow>
-            <boxGeometry args={[0.006, 0.032, 0.028]} />
+          <mesh position={[-0.009, 0, 0]} castShadow>
+            <boxGeometry args={[0.005, 0.028, 0.024]} />
             <meshStandardMaterial color="#C8102E" roughness={0.45} />
           </mesh>
         </group>
-
-        {/* Optional Upstream Accumulation Gate Bracket (Ghost/Slate dashed style to mark Optional) */}
-        <group position={[-0.22, 0.285, 0.145]}>
-          <mesh castShadow>
-            <boxGeometry args={[0.014, 0.028, 0.026]} />
-            <meshStandardMaterial color="#94a3b8" transparent opacity={0.65} roughness={0.45} />
-          </mesh>
-          <mesh position={[0, 0, -0.025]}>
-            <boxGeometry args={[0.024, 0.024, 0.034]} />
-            <meshStandardMaterial color="#64748b" transparent opacity={0.65} roughness={0.45} />
-          </mesh>
-        </group>
       </ComponentModel>
 
-      {/* 41. PHOTOELECTRIC CONTAINER-DETECTION SENSORS (Approach, Filling Presence, Outfeed) */}
+      {/* 3 CYLINDRICAL THREADED POSITION SENSORS WITH BLUE SENSING FACES + ANGLED BRACKETS + CABLES */}
       <ComponentModel
         id="photoelectric-sensor"
-        explodeOffset={[0, 0.06, 0.12]}
+        explodeOffset={[0, 0.05, 0.10]}
         interaction={interaction}
       >
-        {[
-          { x: -0.15, active: telemetry.infeedPresenceDetected },
-          { x: 0.015, active: telemetry.fillingStationDetected },
-          { x: 0.68, active: telemetry.outfeedDetected },
-        ].map(({ x, active }, idx) => (
-          <group key={idx} position={[x, 0.295, 0.33]}>
-            <mesh userData={{ isHitBox: true }}>
-              <boxGeometry args={[0.055, 0.065, 0.055]} />
-              <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-            </mesh>
-            <mesh position={[0, -0.03, 0]}>
-              <boxGeometry args={[0.014, 0.06, 0.014]} />
-              <meshStandardMaterial color="#64748b" metalness={0.82} roughness={0.32} />
-            </mesh>
-            <mesh castShadow>
-              <boxGeometry args={[0.022, 0.024, 0.026]} />
-              <meshStandardMaterial color="#1e293b" roughness={0.42} />
-            </mesh>
-            <mesh position={[0, 0, -0.014]}>
-              <cylinderGeometry args={[0.0055, 0.0055, 0.006, 12]} />
-              <meshStandardMaterial
-                color={active ? '#22c55e' : '#f59e0b'}
-                emissive={active ? '#22c55e' : '#f59e0b'}
-                emissiveIntensity={active ? 1.35 : 0.25}
-              />
-            </mesh>
-          </group>
-        ))}
+        {sensors.map(({ offsetMm, active, name }) => {
+          const sx = centerX + offsetMm / 1000;
+          const sy = deckY + 0.042;
+          const sz = z + frameWidth / 2 + 0.014;
+          return (
+            <group key={name} position={[sx, sy, sz]}>
+              <mesh userData={{ isHitBox: true }}>
+                <boxGeometry args={[0.044, 0.062, 0.055]} />
+                <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+              </mesh>
+              {/* Individual L-shaped angled metallic mounting bracket bolted to front extrusion */}
+              <mesh position={[0, -0.022, -0.010]} castShadow>
+                <boxGeometry args={[0.018, 0.036, 0.004]} />
+                <meshStandardMaterial color="#94a3b8" metalness={0.84} roughness={0.30} />
+              </mesh>
+              <mesh position={[0, -0.004, -0.002]} castShadow>
+                <boxGeometry args={[0.018, 0.004, 0.020]} />
+                <meshStandardMaterial color="#94a3b8" metalness={0.84} roughness={0.30} />
+              </mesh>
+              {/* Threaded metallic M18 cylindrical barrel */}
+              <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
+                <cylinderGeometry args={[0.0065, 0.0065, 0.028, 16]} />
+                <meshStandardMaterial color="#cbd5e1" metalness={0.90} roughness={0.22} />
+              </mesh>
+              {/* Locknuts */}
+              {[-0.005, 0.004].map((nz, ni) => (
+                <mesh key={ni} position={[0, 0, nz]} rotation={[Math.PI / 2, 0, 0]}>
+                  <cylinderGeometry args={[0.0085, 0.0085, 0.003, 6]} />
+                  <meshStandardMaterial color="#64748b" metalness={0.85} roughness={0.3} />
+                </mesh>
+              ))}
+              {/* Signature Blue Sensing Face facing container lane (-Z) */}
+              <mesh position={[0, 0, -0.015]} rotation={[Math.PI / 2, 0, 0]}>
+                <cylinderGeometry args={[0.0058, 0.0058, 0.004, 16]} />
+                <meshStandardMaterial color="#2563eb" roughness={0.32} />
+              </mesh>
+              {/* Rear trigger indicator LED */}
+              <mesh position={[0, 0.002, 0.015]}>
+                <sphereGeometry args={[0.0032, 10, 10]} />
+                <meshStandardMaterial
+                  color={active ? '#22c55e' : '#f59e0b'}
+                  emissive={active ? '#22c55e' : '#f59e0b'}
+                  emissiveIntensity={active ? 1.45 : 0.25}
+                />
+              </mesh>
+              {/* Vertical sensor cable drop into lower cable loom */}
+              <mesh position={[0, -0.056, 0.012]} castShadow>
+                <cylinderGeometry args={[0.0022, 0.0022, 0.112, 8]} />
+                <meshStandardMaterial color="#111827" roughness={0.8} />
+              </mesh>
+            </group>
+          );
+        })}
       </ComponentModel>
 
-      {/* 42. OUTPUT CONTAINERS (6 reusable translucent bottles) */}
+      {/* REUSABLE OUTPUT CONTAINERS (Infeed on 500 mm belt + Filling + Outfeed Collection Tray = 5-6 containers) */}
       <ComponentModel
         id="containers"
-        explodeOffset={[0, 0.08, 0.14]}
+        explodeOffset={[0, 0.06, 0.10]}
         interaction={interaction}
       >
-        {[-0.72, -0.58, -0.44, -0.32]
-          .slice(0, Math.min(4, Math.max(1, 5 - telemetry.completedContainers.length)))
+        {/* Infeed waiting bottles on left side of 500 mm belt */}
+        {[centerX - 0.190, centerX - 0.115]
+          .slice(0, telemetry.completedContainers.length >= 3 ? 1 : 2)
           .map((ix, idx) => (
-            <MoldedContainer key={`infeed-${idx}`} position={[ix, 0.24, 0.24]} fillRatio={0} />
+            <MoldedContainer
+              key={`infeed-${idx}`}
+              position={[ix, deckY, z]}
+              fillRatio={0}
+              diameterMm={cfg.bottleDiameterMm}
+              heightMm={cfg.bottleHeightMm}
+            />
           ))}
 
+        {/* Active process bottle controlled by belt kinematics & pneumatic stopper gate */}
         <MoldedContainer
-          position={[telemetry.activeContainerX, 0.24, 0.24]}
+          position={[telemetry.activeContainerX, deckY, z]}
           fillRatio={telemetry.activeContainerFill}
           liquidColor={telemetry.activeContainerColor}
+          diameterMm={cfg.bottleDiameterMm}
+          heightMm={cfg.bottleHeightMm}
         />
 
+        {/* Completed bottles staged neatly on the downstream stainless collection tray */}
         {(
           [
-            [0.81, 0.195],
-            [0.90, 0.285],
-            [0.99, 0.195],
-            [1.00, 0.285],
+            [trayStartX + 0.048, z - 0.036],
+            [trayStartX + 0.048, z + 0.036],
+            [trayStartX + 0.135, z - 0.036],
+            [trayStartX + 0.135, z + 0.036],
           ] as [number, number][]
         )
           .slice(0, telemetry.completedContainers.length)
@@ -687,10 +864,12 @@ export const ConveyorAssembly: React.FC<ConveyorAssemblyProps> = ({
             return (
               <MoldedContainer
                 key={`done-${rec.batchNumber}-${idx}`}
-                position={[cx, 0.24, cz]}
+                position={[cx, deckY - 0.002, cz]}
                 fillRatio={rec.fillRatio}
                 liquidColor={rec.color}
                 capped
+                diameterMm={cfg.bottleDiameterMm}
+                heightMm={cfg.bottleHeightMm}
               />
             );
           })}

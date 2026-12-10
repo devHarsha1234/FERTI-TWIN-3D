@@ -27,7 +27,7 @@ export const MachineScene: React.FC<MachineSceneProps> = ({
       <Canvas
         shadows
         dpr={[1, 2]}
-        camera={{ position: [1.78, 1.44, 2.46], fov: 37, near: 0.05, far: 30 }}
+        camera={{ position: [1.28, 1.04, 1.62], fov: 37, near: 0.05, far: 30 }}
         gl={{ antialias: true, preserveDrawingBuffer: true }}
         onPointerMissed={() => {
           interaction.onSelect(null);

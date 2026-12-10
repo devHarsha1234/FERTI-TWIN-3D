@@ -313,10 +313,8 @@ export const DigitalTwinOverlay: React.FC<DigitalTwinOverlayProps> = ({
           value={`${telemetry.esp32FaultStatus} → FX5U Master`}
         />
         <StatusRow
-          label="Agitator / Optional Heater"
-          value={`${telemetry.mixerActive ? 'Running' : 'Stopped'} / ${
-            telemetry.heaterActive ? 'Heating' : telemetry.recipe.heatingEnabled ? 'Standby' : 'Disabled'
-          }`}
+          label="24V Geared Mixer (PWM)"
+          value={`${telemetry.mixerActive ? `Running (${telemetry.rpm} RPM)` : 'Stopped'} · No VFD/Heater`}
         />
         <StatusRow
           label="Filling Valve & Nozzle"

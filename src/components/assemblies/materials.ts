@@ -24,8 +24,8 @@ export function createBrushedMetalTexture(): THREE.CanvasTexture {
 }
 
 /**
- * Procedural industrial PVC/PU conveyor belt texture with fine longitudinal ribs
- * and subtle transverse cleat/splice lines.
+ * Green continuous industrial PVC/PU conveyor belt texture with subtle weave ribs
+ * and splice seams (matches laboratory conveyor specification).
  */
 export function createConveyorBeltTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -33,22 +33,54 @@ export function createConveyorBeltTexture(): THREE.CanvasTexture {
   canvas.height = 256;
   const ctx = canvas.getContext('2d')!;
 
-  // Matte dark charcoal industrial belt base
-  ctx.fillStyle = '#1f2937';
+  // Industrial emerald/forest green PVC belt base
+  ctx.fillStyle = '#15803d';
   ctx.fillRect(0, 0, 512, 256);
 
-  // Subtle longitudinal traction ribs
+  // Subtle longitudinal traction weave
   for (let y = 0; y < 256; y += 8) {
-    ctx.fillStyle = y % 16 === 0 ? '#273244' : '#18202c';
-    ctx.fillRect(0, y, 512, 4);
+    ctx.fillStyle = y % 16 === 0 ? '#16a34a' : '#14532d';
+    ctx.fillRect(0, y, 512, 3);
   }
 
-  // Transverse textured grip cleats every 64 px
+  // White/light-green guide edge stripes on outer belt edges
+  ctx.fillStyle = '#86efac';
+  ctx.fillRect(0, 4, 512, 5);
+  ctx.fillRect(0, 247, 512, 5);
+
+  // Transverse vulcanized pitch markers every 64 px for clearly visible belt motion
   for (let x = 0; x < 512; x += 64) {
-    ctx.fillStyle = '#334155';
+    ctx.fillStyle = '#22c55e';
     ctx.fillRect(x, 0, 4, 256);
-    ctx.fillStyle = '#111827';
+    ctx.fillStyle = '#14532d';
     ctx.fillRect(x + 4, 0, 2, 256);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 1);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * External black toothed timing belt texture showing clearly visible cogs/teeth during motion.
+ */
+export function createTimingBeltTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#111827';
+  ctx.fillRect(0, 0, 256, 64);
+
+  for (let x = 0; x < 256; x += 16) {
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(x, 0, 7, 64);
+    ctx.fillStyle = '#030712';
+    ctx.fillRect(x + 7, 0, 2, 64);
   }
 
   const tex = new THREE.CanvasTexture(canvas);

@@ -22,12 +22,15 @@ import {
   Sliders,
   AlertTriangle,
   Network,
+  Ruler,
 } from 'lucide-react';
 import {
   MachineComponentMeta,
   MACHINE_COMPONENTS,
   CATEGORY_LABELS,
 } from '../data/machineComponents';
+import { MACHINE_ENVELOPE } from '../config/machineConfig';
+import { type DimensionStatus } from '../data/componentDimensions';
 import { InspectionVisibilityMode } from '../hooks/useComponentInteraction';
 
 interface ComponentInfoPanelProps {
@@ -109,6 +112,28 @@ export const ComponentInfoPanel: React.FC<ComponentInfoPanelProps> = ({
     return (
       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
         <Clock className="w-3 h-3" /> Pending specification
+      </span>
+    );
+  };
+
+  const dimStatusBadge = (status: DimensionStatus) => {
+    if (status === 'Verified') {
+      return (
+        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+          Verified
+        </span>
+      );
+    }
+    if (status === 'Proposed') {
+      return (
+        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-100 text-sky-800 border border-sky-300">
+          Proposed
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
+        Provisional
       </span>
     );
   };
@@ -221,6 +246,76 @@ export const ComponentInfoPanel: React.FC<ComponentInfoPanelProps> = ({
                 {selectedComponent.statusDetail}
               </div>
             )}
+          </div>
+
+          {/* MANDATORY DIMENSION DISPLAY PANEL (Section 8) */}
+          <div className="rounded-lg border border-indigo-200 bg-indigo-50/50 p-2.5 space-y-2 text-[11px]">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-indigo-950">
+                <Ruler className="w-3.5 h-3.5 text-indigo-700" /> Physical Dimensions
+              </div>
+              {dimStatusBadge(selectedComponent.dimensions.dimensionStatus)}
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5 text-[10px] bg-white rounded border border-indigo-100 p-2">
+              <div className="col-span-2 flex items-center justify-between border-b border-slate-100 pb-1">
+                <span className="text-slate-500">Manufacturer</span>
+                <span className="font-semibold text-slate-800 text-right">
+                  {selectedComponent.dimensions.manufacturer}
+                </span>
+              </div>
+              <div className="col-span-2 flex items-center justify-between border-b border-slate-100 pb-1">
+                <span className="text-slate-500">Model / Type</span>
+                <span className="font-semibold text-slate-800 text-right">
+                  {selectedComponent.dimensions.modelNumber}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-500 block text-[9px]">Length (mm)</span>
+                <span className="font-mono font-bold text-slate-900">
+                  {selectedComponent.dimensions.lengthMm ?? '—'}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-500 block text-[9px]">Width (mm)</span>
+                <span className="font-mono font-bold text-slate-900">
+                  {selectedComponent.dimensions.widthMm ?? '—'}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-500 block text-[9px]">Height (mm)</span>
+                <span className="font-mono font-bold text-slate-900">
+                  {selectedComponent.dimensions.heightMm ?? '—'}
+                </span>
+              </div>
+              {selectedComponent.dimensions.diameterMm !== undefined && (
+                <div>
+                  <span className="text-slate-500 block text-[9px]">Diameter (mm)</span>
+                  <span className="font-mono font-bold text-slate-900">
+                    {selectedComponent.dimensions.diameterMm}
+                  </span>
+                </div>
+              )}
+              {selectedComponent.dimensions.capacity && (
+                <div className="col-span-2 border-t border-slate-100 pt-1">
+                  <span className="text-slate-500 block text-[9px]">Capacity</span>
+                  <span className="font-semibold text-slate-800">
+                    {selectedComponent.dimensions.capacity}
+                  </span>
+                </div>
+              )}
+              <div className="col-span-2 border-t border-slate-100 pt-1">
+                <span className="text-slate-500 block text-[9px]">Mounting Information</span>
+                <span className="text-slate-700 leading-snug">
+                  {selectedComponent.dimensions.mounting}
+                </span>
+              </div>
+              {selectedComponent.dimensions.note && (
+                <div className="col-span-2 border-t border-slate-100 pt-1 text-[9px] text-indigo-900 font-medium">
+                  {selectedComponent.dimensions.note}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* 3. WHY THIS COMPONENT? */}
@@ -403,8 +498,26 @@ export const ComponentInfoPanel: React.FC<ComponentInfoPanelProps> = ({
             </button>
           </div>
 
+          <div className="px-3 py-2 bg-slate-900 text-white border-b border-slate-800 space-y-1.5">
+            <div className="flex items-center justify-between text-[10px]">
+              <span className="font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1">
+                <Ruler className="w-3.5 h-3.5 text-brand-red" /> Machine Envelope
+              </span>
+              <span className="font-mono text-emerald-400 font-semibold">≤ 4 ft Validated</span>
+            </div>
+            <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10px] font-mono">
+              <div>L: <strong>{MACHINE_ENVELOPE.targetLengthMm} mm</strong> ({MACHINE_ENVELOPE.actualLengthMm})</div>
+              <div>W: <strong>{MACHINE_ENVELOPE.targetWidthMm} mm</strong> ({MACHINE_ENVELOPE.actualWidthMm})</div>
+              <div>H: <strong>{MACHINE_ENVELOPE.targetHeightMm} mm</strong> ({MACHINE_ENVELOPE.actualHeightMm})</div>
+              <div>Max: <strong>{MACHINE_ENVELOPE.absoluteMaxHeightMm} mm</strong></div>
+            </div>
+            <div className="text-[9px] text-slate-300 leading-snug border-t border-slate-700/80 pt-1">
+              Frame: 970×310×1125 mm · Cabinet: 360×310×960 mm · Lab Conveyor: 500×120×Ø40 (180 mm deck)
+            </div>
+          </div>
+
           <div className="px-3 py-1.5 bg-slate-50/60 border-b border-slate-100 text-[10px] text-slate-500">
-            Click any 3D component or choose from the directory to open its 12-point dossier.
+            Click any 3D component or choose from the directory to open its dimensions &amp; 12-point dossier.
           </div>
 
           <div className="divide-y divide-slate-100">

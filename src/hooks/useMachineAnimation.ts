@@ -13,6 +13,7 @@ import {
   stepNextStage,
   TelemetrySnapshot,
 } from '../utils/simulationEngine';
+import { ConveyorConfig, DEFAULT_CONVEYOR_CONFIG } from '../config/machineConfig';
 import { normalizeHexColor } from '../utils/liquidColorMixing';
 
 export type {
@@ -25,6 +26,9 @@ export type {
 export function useMachineAnimation() {
   const [simState, setSimState] = useState<SimulationState>(() =>
     createInitialSimulationState()
+  );
+  const [conveyorConfig, setConveyorConfig] = useState<ConveyorConfig>(
+    () => ({ ...DEFAULT_CONVEYOR_CONFIG })
   );
 
   useEffect(() => {
@@ -89,10 +93,7 @@ export function useMachineAnimation() {
           partial.ratioB !== undefined
             ? Math.max(0, Math.min(5, partial.ratioB))
             : prev.recipe.ratioB,
-        heatingEnabled:
-          partial.heatingEnabled !== undefined
-            ? partial.heatingEnabled
-            : prev.recipe.heatingEnabled,
+        heatingEnabled: false,
         tempLowLimitC:
           partial.tempLowLimitC !== undefined
             ? partial.tempLowLimitC
@@ -109,6 +110,52 @@ export function useMachineAnimation() {
     });
   }, []);
 
+  const updateConveyorConfig = useCallback((partial: Partial<ConveyorConfig>) => {
+    setConveyorConfig((prev) => ({
+      ...prev,
+      lengthMm:
+        partial.lengthMm !== undefined
+          ? Math.max(350, Math.min(620, partial.lengthMm))
+          : prev.lengthMm,
+      beltWidthMm:
+        partial.beltWidthMm !== undefined
+          ? Math.max(80, Math.min(160, partial.beltWidthMm))
+          : prev.beltWidthMm,
+      rollerDiameterMm:
+        partial.rollerDiameterMm !== undefined
+          ? Math.max(24, Math.min(60, partial.rollerDiameterMm))
+          : prev.rollerDiameterMm,
+      deckHeightMm:
+        partial.deckHeightMm !== undefined
+          ? Math.max(130, Math.min(260, partial.deckHeightMm))
+          : prev.deckHeightMm,
+      motorRpm:
+        partial.motorRpm !== undefined
+          ? Math.max(15, Math.min(180, partial.motorRpm))
+          : prev.motorRpm,
+      drivingPulleyTeeth:
+        partial.drivingPulleyTeeth !== undefined
+          ? Math.max(10, Math.min(40, partial.drivingPulleyTeeth))
+          : prev.drivingPulleyTeeth,
+      drivenPulleyTeeth:
+        partial.drivenPulleyTeeth !== undefined
+          ? Math.max(10, Math.min(48, partial.drivenPulleyTeeth))
+          : prev.drivenPulleyTeeth,
+      sensorDetectionRangeMm:
+        partial.sensorDetectionRangeMm !== undefined
+          ? Math.max(8, Math.min(45, partial.sensorDetectionRangeMm))
+          : prev.sensorDetectionRangeMm,
+      infeedSensorOffsetMm:
+        partial.infeedSensorOffsetMm ?? prev.infeedSensorOffsetMm,
+      fillingSensorOffsetMm:
+        partial.fillingSensorOffsetMm ?? prev.fillingSensorOffsetMm,
+      outfeedSensorOffsetMm:
+        partial.outfeedSensorOffsetMm ?? prev.outfeedSensorOffsetMm,
+      bottleDiameterMm: partial.bottleDiameterMm ?? prev.bottleDiameterMm,
+      bottleHeightMm: partial.bottleHeightMm ?? prev.bottleHeightMm,
+    }));
+  }, []);
+
   const setAnomalyScenario = useCallback((scenario: AnomalyScenarioId) => {
     setSimState((prev) => ({
       ...prev,
@@ -117,8 +164,8 @@ export function useMachineAnimation() {
   }, []);
 
   const telemetry: TelemetrySnapshot = useMemo(
-    () => computeTelemetrySnapshot(simState),
-    [simState]
+    () => computeTelemetrySnapshot(simState, conveyorConfig),
+    [simState, conveyorConfig]
   );
 
   return {
@@ -127,6 +174,7 @@ export function useMachineAnimation() {
     stageIndex: simState.stageIndex,
     stageProgress: simState.stageProgress,
     recipe: simState.recipe,
+    conveyorConfig,
     anomalyScenario: simState.anomalyScenario,
     telemetry,
     startDemo,
@@ -135,6 +183,7 @@ export function useMachineAnimation() {
     nextStage,
     jumpToStage,
     updateRecipe,
+    updateConveyorConfig,
     setAnomalyScenario,
   };
 }

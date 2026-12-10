@@ -6,7 +6,7 @@ import {
   SkipForward,
   CheckCircle2,
   FlaskConical,
-  Flame,
+  Cog,
 } from 'lucide-react';
 import { PROCESS_STAGES } from '../data/processStages';
 import {
@@ -15,6 +15,10 @@ import {
   SimulationPhase,
   TelemetrySnapshot,
 } from '../utils/simulationEngine';
+import {
+  ConveyorConfig,
+  DEFAULT_CONVEYOR_CONFIG,
+} from '../config/machineConfig';
 import { calculateMixtureColor } from '../utils/liquidColorMixing';
 
 interface ProcessAnimationProps {
@@ -23,6 +27,7 @@ interface ProcessAnimationProps {
   stageIndex: number;
   stageProgress: number;
   recipe: BatchRecipe;
+  conveyorConfig: ConveyorConfig;
   telemetry: TelemetrySnapshot;
   onStart: () => void;
   onPause: () => void;
@@ -30,6 +35,7 @@ interface ProcessAnimationProps {
   onNext: () => void;
   onJumpStage: (idx: number) => void;
   onUpdateRecipe: (partial: Partial<BatchRecipe>) => void;
+  onUpdateConveyorConfig: (partial: Partial<ConveyorConfig>) => void;
 }
 
 export const ProcessAnimation: React.FC<ProcessAnimationProps> = ({
@@ -38,6 +44,7 @@ export const ProcessAnimation: React.FC<ProcessAnimationProps> = ({
   stageIndex,
   stageProgress,
   recipe,
+  conveyorConfig,
   telemetry,
   onStart,
   onPause,
@@ -45,6 +52,7 @@ export const ProcessAnimation: React.FC<ProcessAnimationProps> = ({
   onNext,
   onJumpStage,
   onUpdateRecipe,
+  onUpdateConveyorConfig,
 }) => {
   const currentStage = PROCESS_STAGES[stageIndex];
   const isIdle = phase === 'idle';
@@ -306,20 +314,6 @@ export const ProcessAnimation: React.FC<ProcessAnimationProps> = ({
               {recipe.ratioB} ({telemetry.plannedTargetMassBG.toFixed(0)}g)
             </span>
           </div>
-
-          <label className="flex items-center justify-between pt-1 border-t border-slate-100 cursor-pointer">
-            <span className="inline-flex items-center gap-1 text-slate-700 font-medium">
-              <Flame className="w-3 h-3 text-orange-600" />
-              Optional Heating (Limit ≤ {recipe.tempHighLimitC}°C)
-            </span>
-            <input
-              type="checkbox"
-              disabled={recipeLocked}
-              checked={recipe.heatingEnabled}
-              onChange={(e) => onUpdateRecipe({ heatingEnabled: e.target.checked })}
-              className="rounded border-slate-300 text-brand-red focus:ring-brand-red"
-            />
-          </label>
         </div>
 
         <div className="flex items-center justify-between pt-1.5 border-t border-slate-100 text-[10px]">
@@ -333,7 +327,7 @@ export const ProcessAnimation: React.FC<ProcessAnimationProps> = ({
             </span>
             <span className="font-mono text-slate-500">{mixResult.hex}</span>
           </div>
-          <span className="text-[9px] text-slate-500">Visual colors only</span>
+          <span className="text-[9px] text-slate-500">24V Ambient Mix (No Heater/VFD)</span>
         </div>
 
         {recipeLocked && (
@@ -341,6 +335,66 @@ export const ProcessAnimation: React.FC<ProcessAnimationProps> = ({
             Recipe locked mid-cycle — Reset or finish cycle to edit mass ratio.
           </div>
         )}
+      </div>
+
+      {/* Configurable 500 mm Conveyor Kinematics & Sensor Controls */}
+      <div className="rounded-md border border-slate-200 bg-white p-2 space-y-1.5 text-[10px]">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-1 font-bold uppercase tracking-wider text-slate-600">
+            <Cog className="w-3 h-3 text-emerald-700" />
+            <span>500 mm Conveyor Kinematics</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => onUpdateConveyorConfig(DEFAULT_CONVEYOR_CONFIG)}
+            className="text-[9px] font-semibold text-emerald-700 hover:underline"
+          >
+            Default Spec
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 gap-1 font-mono text-[9px] bg-slate-50 rounded p-1.5 border border-slate-100">
+          <div>
+            Belt: <strong>{conveyorConfig.lengthMm}×{conveyorConfig.beltWidthMm}mm</strong>
+          </div>
+          <div>
+            Deck/Ø: <strong>{conveyorConfig.deckHeightMm}/{conveyorConfig.rollerDiameterMm}mm</strong>
+          </div>
+          <div>
+            Roller: <strong>{telemetry.conveyorKinematics.rollerRpm} RPM</strong>
+          </div>
+          <div>
+            Vel: <strong>{telemetry.conveyorKinematics.beltVelocityMps.toFixed(3)} m/s</strong>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-1.5">
+          <span className="text-slate-700 shrink-0">Motor RPM</span>
+          <input
+            type="range"
+            aria-label="Conveyor motor RPM"
+            min={20}
+            max={120}
+            step={2}
+            value={conveyorConfig.motorRpm}
+            onChange={(e) => onUpdateConveyorConfig({ motorRpm: Number(e.target.value) })}
+            className="flex-1 min-w-[40px] accent-emerald-700"
+          />
+          <span className="font-mono font-bold text-slate-800 shrink-0">
+            {conveyorConfig.motorRpm}
+          </span>
+        </div>
+
+        <div className="flex items-center justify-between gap-1.5">
+          <span className="text-slate-700 shrink-0">Pulley Teeth</span>
+          <span className="font-mono text-slate-800">
+            {conveyorConfig.drivingPulleyTeeth}T → {conveyorConfig.drivenPulleyTeeth}T
+          </span>
+        </div>
+
+        <div className="text-[9px] text-slate-500">
+          Belt fits {telemetry.conveyorKinematics.maxBottlesOnBeltOnly} tight (+210mm tray = 5–6)
+        </div>
       </div>
     </div>
   );

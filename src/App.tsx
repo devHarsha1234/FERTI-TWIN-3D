@@ -214,6 +214,7 @@ export function App() {
               stageIndex={animation.stageIndex}
               stageProgress={animation.stageProgress}
               recipe={animation.recipe}
+              conveyorConfig={animation.conveyorConfig}
               telemetry={animation.telemetry}
               onStart={animation.startDemo}
               onPause={animation.pauseDemo}
@@ -221,6 +222,7 @@ export function App() {
               onNext={animation.nextStage}
               onJumpStage={animation.jumpToStage}
               onUpdateRecipe={animation.updateRecipe}
+              onUpdateConveyorConfig={animation.updateConveyorConfig}
             />
           </div>
 

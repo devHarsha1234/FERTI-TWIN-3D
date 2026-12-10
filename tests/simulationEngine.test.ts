@@ -12,6 +12,14 @@ import {
 } from '../src/utils/simulationEngine.ts';
 import { calculateMixtureColor } from '../src/utils/liquidColorMixing.ts';
 import { PROCESS_STAGES } from '../src/data/processStages.ts';
+import {
+  DEFAULT_CONVEYOR_CONFIG,
+  MACHINE_ENVELOPE,
+} from '../src/config/machineConfig.ts';
+import {
+  computeConveyorKinematics,
+  isBottleWithinSensorRange,
+} from '../src/utils/conveyorKinematics.ts';
 
 test('initial IDLE state starts clean with empty tank, safe gate, and stopped conveyor', () => {
   const initial = createInitialSimulationState();
@@ -76,7 +84,7 @@ test('full 3:2 mass-based KNO3+MKP sequence completes with pneumatic gating & co
   for (let i = 0; i < 28; i++) sim = advanceSimulation(sim, 0.1);
   t = computeTelemetrySnapshot(sim);
   assert.equal(t.mixerActive, true);
-  assert.equal(t.heaterActive, true);
+  assert.equal(t.heaterActive, false); // No physical heater included per finalized mechanical design
   assert.ok(t.rpm > 100);
   assert.ok(t.ecTrend.length >= 3);
   assert.ok(t.vesselMixBlend > 0.3 && t.vesselMixBlend < 0.9);
@@ -209,10 +217,38 @@ test('dosing pause & settling captures stable weight before Target B; mixing mar
   assert.equal(t.isWeightAuthoritative, true);
   assert.equal(t.capturedBatchMassG, 300);
 
-  // Active mixing (MIX + HEAT at p = 0.52) -> load cell flagged vibration-affected & non-authoritative
+  // Active mixing (MIX + MONITOR at p = 0.52) -> load cell flagged vibration-affected & non-authoritative
   sim = { ...sim, stageIndex: 2, stageProgress: 0.52 };
   t = computeTelemetrySnapshot(sim);
   assert.equal(t.weightStabilityState, 'VIBRATION-AFFECTED');
   assert.equal(t.isWeightAuthoritative, false);
   assert.equal(t.capturedBatchMassG, 500);
+});
+
+test('compact machine envelope stays <= 1150 mm target and <= 1219.2 mm limit', () => {
+  assert.equal(MACHINE_ENVELOPE.targetLengthMm, 1000);
+  assert.equal(MACHINE_ENVELOPE.targetWidthMm, 600);
+  assert.equal(MACHINE_ENVELOPE.targetHeightMm, 1150);
+  assert.equal(MACHINE_ENVELOPE.absoluteMaxHeightMm, 1219.2);
+  assert.ok(MACHINE_ENVELOPE.actualLengthMm <= MACHINE_ENVELOPE.targetLengthMm);
+  assert.ok(MACHINE_ENVELOPE.actualWidthMm <= MACHINE_ENVELOPE.targetWidthMm);
+  assert.ok(MACHINE_ENVELOPE.actualHeightMm <= MACHINE_ENVELOPE.targetHeightMm);
+  assert.ok(MACHINE_ENVELOPE.actualHeightMm <= MACHINE_ENVELOPE.absoluteMaxHeightMm);
+});
+
+test('500 mm laboratory conveyor pulley kinematics and sensor detection range calculate accurately', () => {
+  const kin = computeConveyorKinematics(DEFAULT_CONVEYOR_CONFIG);
+  assert.equal(DEFAULT_CONVEYOR_CONFIG.lengthMm, 500);
+  assert.equal(DEFAULT_CONVEYOR_CONFIG.beltWidthMm, 120);
+  assert.equal(DEFAULT_CONVEYOR_CONFIG.rollerDiameterMm, 40);
+  assert.equal(DEFAULT_CONVEYOR_CONFIG.deckHeightMm, 180);
+
+  // 54 RPM * (18 / 24) = 40.5 roller RPM
+  assert.equal(kin.rollerRpm, 40.5);
+  // Velocity = pi * 0.040 * 40.5 / 60 = 0.0848 m/s
+  assert.ok(Math.abs(kin.beltVelocityMps - 0.0848) < 0.001);
+
+  assert.equal(isBottleWithinSensorRange(0, 0, 24), true);
+  assert.equal(isBottleWithinSensorRange(24, 0, 24), true);
+  assert.equal(isBottleWithinSensorRange(25, 0, 24), false);
 });
