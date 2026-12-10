@@ -188,9 +188,9 @@ export const FrameAssembly: React.FC<FrameAssemblyProps> = ({ interaction }) => 
           </mesh>
         </group>
 
-        {/* Stainless rotating coupling guard around mixer shaft coupling */}
-        <mesh position={[-0.050, 0.768, -0.135]} castShadow>
-          <cylinderGeometry args={[0.036, 0.036, 0.075, 22, 1, true, 0.8, Math.PI * 1.55]} />
+        {/* Stainless rotating coupling guard around 40 mm flexible servo coupling & support bearing */}
+        <mesh position={[-0.050, 0.795, -0.135]} castShadow>
+          <cylinderGeometry args={[0.036, 0.036, 0.088, 22, 1, true, 0.8, Math.PI * 1.55]} />
           <meshStandardMaterial color="#94a3b8" roughness={0.3} metalness={0.85} side={2} />
         </mesh>
       </ComponentModel>

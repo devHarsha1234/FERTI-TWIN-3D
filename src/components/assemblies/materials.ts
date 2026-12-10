@@ -204,7 +204,7 @@ export function drawHmiScreenCanvas(
   const steps = [
     '1. FILL A: KNO3 (HX711/ESP32)',
     '2. FILL B: MKP (RATIO TARGET B)',
-    '3. MIX + HEAT (EC UP/LOW + PT100)',
+    '3. SERVO MIX (MR-JET-20G + EC/PT100)',
     '4. PNEUMATIC GATE + NOZZLE FILL',
   ];
   const groupIdx =

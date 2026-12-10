@@ -73,6 +73,6 @@ export const MACHINE_DIMENSIONS: DimensionSpec[] = [
     start: [0.105, 1.095, -0.135],
     end: [0.465, 1.095, -0.135],
     labelPos: [0.285, 1.14, -0.135],
-    note: 'Houses FX5U-32MT/ES (150×90×83), MXF100 PAC (Prov.), ESP32 node (HX711/MAX31865/EC), 6A/16A MCBs & 24V SMPS.',
+    note: 'Houses FX5U-32MT/ES (150×90×83), MR-JET-20G (40×196×205), MXF100 PAC (Prov.), ESP32 node, 6A/16A MCBs & 24V SMPS.',
   },
 ];

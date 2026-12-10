@@ -4,6 +4,7 @@ import {
   advanceSimulation,
   computeTelemetrySnapshot,
   createInitialSimulationState,
+  DEFAULT_RECIPE,
   jumpSimulationToStage,
   pauseSimulation,
   resetSimulation,
@@ -15,6 +16,7 @@ import { PROCESS_STAGES } from '../src/data/processStages.ts';
 import {
   DEFAULT_CONVEYOR_CONFIG,
   MACHINE_ENVELOPE,
+  MIXER_SERVO_SPEC,
 } from '../src/config/machineConfig.ts';
 import {
   computeConveyorKinematics,
@@ -251,4 +253,34 @@ test('500 mm laboratory conveyor pulley kinematics and sensor detection range ca
   assert.equal(isBottleWithinSensorRange(0, 0, 24), true);
   assert.equal(isBottleWithinSensorRange(24, 0, 24), true);
   assert.equal(isBottleWithinSensorRange(25, 0, 24), false);
+});
+
+test('HG-KNS23 & MR-JET-20G direct 1:1 servo mixer supports configurable 50–400 RPM (default 200 RPM)', () => {
+  assert.equal(MIXER_SERVO_SPEC.motorModel, 'HG-KNS23');
+  assert.equal(MIXER_SERVO_SPEC.motorBodyMm.lengthBodyNoBrake, 106.6);
+  assert.equal(MIXER_SERVO_SPEC.driveModel, 'MR-JET-20G');
+  assert.equal(MIXER_SERVO_SPEC.communication, 'CC-Link IE Field Network Basic');
+  assert.equal(MIXER_SERVO_SPEC.transmissionRatio, '1:1 Direct Drive');
+  assert.equal(MIXER_SERVO_SPEC.defaultOperatingSpeedRpm, 200);
+  assert.equal(DEFAULT_RECIPE.mixerSpeedRpm, 200);
+
+  const runMixAt = (targetRpm: number) =>
+    computeTelemetrySnapshot({
+      ...startSimulation(createInitialSimulationState({ ...DEFAULT_RECIPE, mixerSpeedRpm: targetRpm })),
+      stageIndex: 2,
+      stageProgress: 0.6,
+    });
+
+  const lowClamp = runMixAt(10);
+  assert.equal(lowClamp.rpm, 50);
+
+  const highClamp = runMixAt(900);
+  assert.equal(highClamp.rpm, 400);
+
+  const mixSnap = runMixAt(320);
+  assert.equal(mixSnap.mixerActive, true);
+  assert.equal(mixSnap.rpm, 320);
+  assert.equal(mixSnap.servoDriveReady, true);
+  assert.equal(mixSnap.servoCommLink, 'CC-Link IE Field Basic');
+  assert.ok(mixSnap.servoTorquePct > 0);
 });

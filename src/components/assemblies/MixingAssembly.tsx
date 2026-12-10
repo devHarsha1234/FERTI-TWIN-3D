@@ -23,8 +23,15 @@ const VESSEL_INTERIOR_IDS = new Set([
 ]);
 
 /**
- * Central ~2-3 L Mixing Vessel, 4-point Load-Cell Support, 24V DC Geared Mixer (PWM, NO VFD/Heater),
- * PT100 probe, Upper/Lower EC probes, and RPM feedback sensor inside 1000 x 600 x 1150 mm envelope.
+ * Servo-Driven Vertical Mixing Assembly (Top to Bottom inside 1000 x 600 x 1150 mm envelope):
+ * 1. Mitsubishi HG-KNS23 AC Servo Motor (200 W, 200 V, 22-bit encoder, NO brake; 60x60x106.6 mm, Ø14x30 mm shaft)
+ * 2. Motor Mounting Plate (100 x 100 x 6 mm proposed, rigid frame bridge support)
+ * 3. Flexible Shaft Coupling (14 mm motor bore -> 8 mm shaft bore, Ø 32 x 40 mm proposed)
+ * 4. Separate Shaft-Support Bearing Housing (above tank entry; isolates radial load & vibration from servo)
+ * 5. SS316 Mixing Shaft (Ø 8 mm, 1:1 direct transmission)
+ * 6. Tank Entry Shaft Seal Assembly (on vessel lid boss)
+ * 7. Four-Blade Pitched-Blade Impeller
+ * 8. 2-3 L Common Mixing Vessel on 4-Point Strain-Gauge Load Cells
  */
 export const MixingAssembly: React.FC<MixingAssemblyProps> = ({ interaction, telemetry }) => {
   const brushedTex = useMemo(() => createBrushedMetalTexture(), []);
@@ -35,7 +42,7 @@ export const MixingAssembly: React.FC<MixingAssemblyProps> = ({ interaction, tel
 
   const vx = -0.050;
   const vz = -0.135;
-  const vr = 0.084; // Ø 168 mm OD (~Ø 160 x 175 mm internal working height = 2-3 L gross)
+  const vr = 0.084; // Ø 168 mm OD (~2-3 L gross)
   const vy0 = 0.466;
   const vh = 0.215;
   const usableLiquidH = vh - 0.030;
@@ -50,11 +57,12 @@ export const MixingAssembly: React.FC<MixingAssemblyProps> = ({ interaction, tel
 
   useFrame((state, delta) => {
     if (agitatorRef.current && telemetry.mixerActive) {
-      const speed = (telemetry.rpm / 60) * Math.PI * 0.45;
-      agitatorRef.current.rotation.y += delta * Math.max(3.6, speed);
+      // Exact 1:1 direct-drive angular velocity from servo RPM (50-400 RPM)
+      const radPerSec = (telemetry.rpm * Math.PI * 2) / 60;
+      agitatorRef.current.rotation.y += delta * Math.max(2.6, radPerSec * 0.45);
     }
     if (swirlRef.current && telemetry.mixerActive) {
-      swirlRef.current.rotation.y += delta * 4.8;
+      swirlRef.current.rotation.y += delta * Math.max(2.5, (telemetry.rpm / 60) * 1.4);
     }
     const pulse = 0.85 + 0.15 * Math.sin(state.clock.elapsedTime * 18);
     if (streamARef.current) {
@@ -96,6 +104,9 @@ export const MixingAssembly: React.FC<MixingAssemblyProps> = ({ interaction, tel
     0.26
   );
 
+  // Bolt hole positions on Ø 70 mm PCD (radius 0.035 m at 45° corners = ±0.02475 m)
+  const pcdCorner = 0.02475;
+
   return (
     <group>
       {/* 15. MIXING TANK LOAD CELLS (4-Point Strain-Gauge Support + Overload Stop + Vibration Pads) */}
@@ -109,12 +120,10 @@ export const MixingAssembly: React.FC<MixingAssemblyProps> = ({ interaction, tel
             <boxGeometry args={[0.215, 0.056, 0.215]} />
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />
           </mesh>
-          {/* Rigid lower slotted frame bolted to support bridge */}
           <mesh position={[0, 0.006, 0]} castShadow receiveShadow>
             <boxGeometry args={[0.195, 0.012, 0.195]} />
             <meshStandardMaterial color="#475569" roughness={0.45} metalness={0.78} />
           </mesh>
-          {/* 4 Individual Corner Shear-Beam Load Cells + Vibration Pads */}
           {[
             [-0.072, -0.072],
             [0.072, -0.072],
@@ -136,12 +145,10 @@ export const MixingAssembly: React.FC<MixingAssemblyProps> = ({ interaction, tel
               </mesh>
             </group>
           ))}
-          {/* Center mechanical overload limit ring */}
           <mesh position={[0.042, 0.024, 0.042]} castShadow>
             <cylinderGeometry args={[0.009, 0.009, 0.024, 12]} />
             <meshStandardMaterial color="#C8102E" metalness={0.7} roughness={0.35} />
           </mesh>
-          {/* Upper stainless tank weighing ring */}
           <mesh position={[0, 0.046, 0]} castShadow receiveShadow>
             <boxGeometry args={[0.188, 0.012, 0.188]} />
             <meshStandardMaterial
@@ -180,7 +187,7 @@ export const MixingAssembly: React.FC<MixingAssemblyProps> = ({ interaction, tel
         </group>
       </ComponentModel>
 
-      {/* 13. COMMON MIXING VESSEL (2-3 L vertical cylindrical vessel — NO heater!) */}
+      {/* 8. COMMON MIXING VESSEL (2-3 L vertical cylindrical vessel) */}
       <ComponentModel id="mixing-vessel" explodeOffset={[0, 0.02, 0]} interaction={interaction}>
         <group position={[vx, vy0, vz]}>
           <mesh position={[0, 0.010, 0]} castShadow receiveShadow>
@@ -394,7 +401,7 @@ export const MixingAssembly: React.FC<MixingAssemblyProps> = ({ interaction, tel
         </group>
       </ComponentModel>
 
-      {/* 14. VESSEL LID */}
+      {/* VESSEL LID */}
       <ComponentModel id="vessel-lid" explodeOffset={[0, 0.09, 0]} interaction={interaction}>
         <group position={[vx, vy0 + vh + 0.010, vz]}>
           <mesh castShadow receiveShadow>
@@ -406,26 +413,77 @@ export const MixingAssembly: React.FC<MixingAssemblyProps> = ({ interaction, tel
               roughnessMap={brushedTex}
             />
           </mesh>
-          <mesh position={[0, 0.015, 0]} castShadow>
-            <cylinderGeometry args={[0.018, 0.020, 0.014, 20]} />
-            <meshStandardMaterial color="#475569" metalness={0.8} roughness={0.35} />
+        </group>
+      </ComponentModel>
+
+      {/* 6. TANK ENTRY SHAFT SEALING ARRANGEMENT (SS316 / PTFE Lip Seal Gland on Vessel Lid) */}
+      <ComponentModel id="shaft-seal" explodeOffset={[0, 0.11, 0]} interaction={interaction}>
+        <group position={[vx, 0.714, vz]}>
+          <mesh userData={{ isHitBox: true }}>
+            <cylinderGeometry args={[0.024, 0.024, 0.036, 14]} />
+            <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+          </mesh>
+          {/* Lower bolted SS316 seal flange */}
+          <mesh position={[0, -0.008, 0]} castShadow>
+            <cylinderGeometry args={[0.020, 0.020, 0.008, 20]} />
+            <meshStandardMaterial color="#cbd5e1" metalness={0.9} roughness={0.24} />
+          </mesh>
+          {/* PTFE sanitary rotary lip-seal collar & compression cap */}
+          <mesh position={[0, 0.004, 0]} castShadow>
+            <cylinderGeometry args={[0.015, 0.015, 0.016, 18]} />
+            <meshStandardMaterial color="#f8fafc" roughness={0.35} />
+          </mesh>
+          <mesh position={[0, 0.013, 0]} castShadow>
+            <cylinderGeometry args={[0.013, 0.013, 0.004, 18]} />
+            <meshStandardMaterial color="#334155" metalness={0.75} roughness={0.32} />
           </mesh>
         </group>
       </ComponentModel>
 
-      {/* 19 & 20. VERTICAL ROTATING SHAFT & IMPELLER */}
-      <group ref={agitatorRef} position={[vx, 0, vz]}>
-        <ComponentModel id="mixer-shaft" explodeOffset={[0, 0.12, 0]} interaction={interaction}>
-          <mesh position={[0, 0.642, 0]} userData={{ isHitBox: true }}>
-            <cylinderGeometry args={[0.016, 0.016, 0.252, 10]} />
+      {/* 4. SEPARATE SHAFT-SUPPORT BEARING ARRANGEMENT (Above Tank Entry, Isolates Radial Load from Servo) */}
+      <ComponentModel id="shaft-bearing" explodeOffset={[0, 0.14, 0]} interaction={interaction}>
+        <group position={[vx, 0.758, vz]}>
+          <mesh userData={{ isHitBox: true }}>
+            <boxGeometry args={[0.075, 0.048, 0.068]} />
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />
           </mesh>
-          <mesh position={[0, 0.642, 0]} castShadow>
-            <cylinderGeometry args={[0.0055, 0.0055, 0.252, 16]} />
-            <meshStandardMaterial color="#e2e8f0" metalness={0.92} roughness={0.18} />
+          {/* Rigid support cross-arm tying bearing housing back to frame columns (isolated from vessel lid!) */}
+          <mesh position={[-0.005, 0, 0]} castShadow receiveShadow>
+            <boxGeometry args={[0.255, 0.012, 0.044]} />
+            <meshStandardMaterial color="#64748b" metalness={0.8} roughness={0.34} />
           </mesh>
+          {/* Machined flanged pillow-block bearing housing */}
+          <mesh castShadow>
+            <cylinderGeometry args={[0.019, 0.019, 0.030, 22]} />
+            <meshStandardMaterial color="#cbd5e1" metalness={0.88} roughness={0.24} />
+          </mesh>
+          {/* Sealed ball-bearing inner cartridge & locking set collar */}
+          <mesh position={[0, 0.016, 0]}>
+            <cylinderGeometry args={[0.012, 0.012, 0.005, 18]} />
+            <meshStandardMaterial color="#1e293b" roughness={0.45} />
+          </mesh>
+          <mesh position={[0, -0.016, 0]}>
+            <cylinderGeometry args={[0.012, 0.012, 0.005, 18]} />
+            <meshStandardMaterial color="#1e293b" roughness={0.45} />
+          </mesh>
+        </group>
+      </ComponentModel>
+
+      {/* 5 & 7. SS316 Ø 8 mm MIXING SHAFT & FOUR-BLADE PITCHED IMPELLER (1:1 Direct Drive) */}
+      <group ref={agitatorRef} position={[vx, 0, vz]}>
+        <ComponentModel id="mixer-shaft" explodeOffset={[0, 0.13, 0]} interaction={interaction}>
+          <mesh position={[0, 0.658, 0]} userData={{ isHitBox: true }}>
+            <cylinderGeometry args={[0.014, 0.014, 0.280, 10]} />
+            <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+          </mesh>
+          {/* Exact Ø 8 mm SS316 Vertical Mixing Shaft (radius 0.004 m, Y = 0.518..0.798 m) */}
+          <mesh position={[0, 0.658, 0]} castShadow>
+            <cylinderGeometry args={[0.004, 0.004, 0.280, 16]} />
+            <meshStandardMaterial color="#e2e8f0" metalness={0.94} roughness={0.16} />
+          </mesh>
+          {/* Target trigger collar beneath support bearing */}
           <mesh position={[0, 0.736, 0]} castShadow>
-            <cylinderGeometry args={[0.014, 0.014, 0.014, 12]} />
+            <cylinderGeometry args={[0.011, 0.011, 0.012, 12]} />
             <meshStandardMaterial color="#475569" metalness={0.85} roughness={0.3} />
           </mesh>
         </ComponentModel>
@@ -437,7 +495,7 @@ export const MixingAssembly: React.FC<MixingAssemblyProps> = ({ interaction, tel
               <meshBasicMaterial transparent opacity={0} depthWrite={false} />
             </mesh>
             <mesh castShadow>
-              <cylinderGeometry args={[0.013, 0.013, 0.018, 16]} />
+              <cylinderGeometry args={[0.012, 0.012, 0.018, 16]} />
               <meshStandardMaterial color="#94a3b8" metalness={0.9} roughness={0.25} />
             </mesh>
             {[0, 1, 2, 3].map((bi) => (
@@ -452,75 +510,133 @@ export const MixingAssembly: React.FC<MixingAssemblyProps> = ({ interaction, tel
         </ComponentModel>
       </group>
 
-      {/* 22. MECHANICAL SHAFT COUPLING & MOTOR MOUNTING PLATE */}
+      {/* 2 & 3. MOTOR MOUNTING PLATE (100x100x6 mm) & FLEXIBLE SHAFT COUPLING (14->8 mm bores, Ø32x40 mm) */}
       <ComponentModel
         id="mixer-coupling"
-        explodeOffset={[0, 0.16, 0]}
+        explodeOffset={[0, 0.18, 0]}
         interaction={interaction}
       >
-        <mesh position={[-0.055, 0.798, vz]} castShadow receiveShadow>
-          <boxGeometry args={[0.255, 0.016, 0.125]} />
+        {/* Frame support rail carrying the 100 x 100 x 6 mm plate */}
+        <mesh position={[-0.055, 0.834, vz]} castShadow receiveShadow>
+          <boxGeometry args={[0.255, 0.012, 0.115]} />
+          <meshStandardMaterial color="#94a3b8" roughness={0.36} metalness={0.8} />
+        </mesh>
+        {/* Proposed 100 x 100 x 6 mm Motor Mounting Plate centered on motor axis */}
+        <mesh position={[vx, 0.843, vz]} castShadow receiveShadow>
+          <boxGeometry args={[0.100, 0.006, 0.100]} />
           <meshStandardMaterial
             color="#cbd5e1"
-            roughness={0.32}
-            metalness={0.82}
+            roughness={0.28}
+            metalness={0.86}
             roughnessMap={brushedTex}
           />
         </mesh>
-        <group position={[vx, 0.768, vz]}>
-          <mesh castShadow>
-            <cylinderGeometry args={[0.018, 0.018, 0.032, 20]} />
-            <meshStandardMaterial color="#64748b" metalness={0.85} roughness={0.3} />
-          </mesh>
-          <mesh>
-            <cylinderGeometry args={[0.019, 0.019, 0.008, 20]} />
-            <meshStandardMaterial color="#C8102E" roughness={0.45} />
-          </mesh>
-        </group>
-      </ComponentModel>
 
-      {/* 21. 24V DC GEARED MIXER MOTOR (PWM speed controlled, NO VFD) */}
-      <ComponentModel id="mixer-motor" explodeOffset={[0, 0.22, 0]} interaction={interaction}>
-        <group position={[vx, 0.875, vz]}>
-          <mesh position={[0, -0.044, 0]} castShadow>
-            <cylinderGeometry args={[0.034, 0.034, 0.046, 24]} />
-            <meshStandardMaterial color="#64748b" roughness={0.38} metalness={0.78} />
-          </mesh>
-          <mesh position={[0, 0.024, 0]} castShadow>
-            <cylinderGeometry args={[0.032, 0.032, 0.095, 24]} />
-            <meshStandardMaterial color="#1e293b" roughness={0.42} metalness={0.55} />
-          </mesh>
-          <mesh position={[0, 0.076, 0]} castShadow>
-            <cylinderGeometry args={[0.030, 0.032, 0.014, 24]} />
-            <meshStandardMaterial color="#0f172a" roughness={0.5} />
-          </mesh>
-          <mesh position={[0.038, 0.030, 0]} castShadow>
-            <boxGeometry args={[0.018, 0.028, 0.026]} />
-            <meshStandardMaterial color="#334155" roughness={0.45} />
-          </mesh>
-        </group>
-      </ComponentModel>
-
-      {/* 23. HALL-EFFECT / PROXIMITY RPM FEEDBACK SENSOR */}
-      <ComponentModel id="rpm-sensor" explodeOffset={[0.06, 0.14, 0.04]} interaction={interaction}>
-        <group position={[vx + 0.030, 0.736, vz + 0.01]}>
+        {/* Flexible Shaft Coupling (Ø 32 x 40 mm proposed: upper 14 mm motor bore, lower 8 mm SS316 shaft bore) */}
+        <group position={[vx, 0.806, vz]}>
           <mesh userData={{ isHitBox: true }}>
-            <boxGeometry args={[0.056, 0.056, 0.052]} />
+            <cylinderGeometry args={[0.024, 0.024, 0.052, 16]} />
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />
           </mesh>
-          <mesh position={[0.014, 0.030, -0.008]} castShadow>
-            <boxGeometry args={[0.010, 0.060, 0.020]} />
+          {/* Upper aluminum hub (14 mm bore clamping HG-KNS23 shaft) */}
+          <mesh position={[0, 0.012, 0]} castShadow>
+            <cylinderGeometry args={[0.016, 0.016, 0.016, 22]} />
+            <meshStandardMaterial color="#94a3b8" metalness={0.88} roughness={0.26} />
+          </mesh>
+          {/* Elastomer jaw spider (vibration isolator) */}
+          <mesh position={[0, 0, 0]}>
+            <cylinderGeometry args={[0.0165, 0.0165, 0.008, 22]} />
+            <meshStandardMaterial color="#C8102E" roughness={0.45} />
+          </mesh>
+          {/* Lower aluminum hub (8 mm bore clamping SS316 mixing shaft) */}
+          <mesh position={[0, -0.012, 0]} castShadow>
+            <cylinderGeometry args={[0.016, 0.016, 0.016, 22]} />
+            <meshStandardMaterial color="#64748b" metalness={0.88} roughness={0.28} />
+          </mesh>
+        </group>
+      </ComponentModel>
+
+      {/* 1. MITSUBISHI HG-KNS23 AC SERVO MOTOR (NO BRAKE: 60x60x106.6 mm, Ø14x30 mm straight shaft) */}
+      <ComponentModel id="mixer-motor" explodeOffset={[0, 0.24, 0]} interaction={interaction}>
+        <group position={[vx, 0.846, vz]}>
+          <mesh position={[0, 0.054, 0]} userData={{ isHitBox: true }}>
+            <boxGeometry args={[0.095, 0.130, 0.095]} />
+            <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+          </mesh>
+          {/* Ø 50 x 5 mm locating spigot nesting into mounting plate */}
+          <mesh position={[0, -0.0025, 0]}>
+            <cylinderGeometry args={[0.025, 0.025, 0.005, 24]} />
+            <meshStandardMaterial color="#94a3b8" metalness={0.85} roughness={0.28} />
+          </mesh>
+          {/* Straight Ø 14 x 30 mm downward motor shaft extending into upper coupling bore */}
+          <mesh position={[0, -0.015, 0]} castShadow>
+            <cylinderGeometry args={[0.007, 0.007, 0.030, 16]} />
+            <meshStandardMaterial color="#e2e8f0" metalness={0.94} roughness={0.16} />
+          </mesh>
+          {/* 60 x 60 x 8 mm square aluminum mounting flange */}
+          <mesh position={[0, 0.004, 0]} castShadow>
+            <boxGeometry args={[0.060, 0.008, 0.060]} />
+            <meshStandardMaterial color="#cbd5e1" metalness={0.82} roughness={0.30} />
+          </mesh>
+          {/* 4 × M5 socket-head bolts on Ø 70 mm PCD */}
+          {[
+            [-pcdCorner, -pcdCorner],
+            [pcdCorner, -pcdCorner],
+            [-pcdCorner, pcdCorner],
+            [pcdCorner, pcdCorner],
+          ].map(([bx, bz], bi) => (
+            <mesh key={bi} position={[bx, 0.010, bz]} castShadow>
+              <cylinderGeometry args={[0.0032, 0.0032, 0.005, 10]} />
+              <meshStandardMaterial color="#1e293b" metalness={0.85} roughness={0.28} />
+            </mesh>
+          ))}
+          {/* Main 60 x 60 mm servo stator body (total height w/o brake = 106.6 mm -> Y = 0.846..0.953 m) */}
+          <mesh position={[0, 0.0533, 0]} castShadow>
+            <boxGeometry args={[0.060, 0.0906, 0.060]} />
+            <meshStandardMaterial color="#0f172a" roughness={0.42} metalness={0.45} />
+          </mesh>
+          {/* Mitsubishi MELSERVO-JET red brand band & front active badge */}
+          <mesh position={[0, 0.092, 0.0308]}>
+            <boxGeometry args={[0.054, 0.006, 0.002]} />
+            <meshStandardMaterial color="#C8102E" roughness={0.38} />
+          </mesh>
+          {/* 22-bit Absolute Encoder rear cap (without brake!) */}
+          <mesh position={[0, 0.102, 0]} castShadow>
+            <cylinderGeometry args={[0.027, 0.029, 0.010, 24]} />
+            <meshStandardMaterial color="#1e293b" roughness={0.45} metalness={0.5} />
+          </mesh>
+          {/* IP65 Power + 22-bit Encoder side connectors (77.1 mm overall profile depth) */}
+          <mesh position={[0.022, 0.075, -0.026]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+            <cylinderGeometry args={[0.007, 0.007, 0.018, 12]} />
+            <meshStandardMaterial color="#334155" metalness={0.75} roughness={0.35} />
+          </mesh>
+          <mesh position={[-0.018, 0.075, -0.026]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+            <cylinderGeometry args={[0.006, 0.006, 0.018, 12]} />
+            <meshStandardMaterial color="#0284c7" roughness={0.38} />
+          </mesh>
+        </group>
+      </ComponentModel>
+
+      {/* AUXILIARY PHYSICAL SHAFT RPM SENSOR (Independent slip check downstream of coupling) */}
+      <ComponentModel id="rpm-sensor" explodeOffset={[0.06, 0.14, 0.04]} interaction={interaction}>
+        <group position={[vx + 0.028, 0.736, vz + 0.010]}>
+          <mesh userData={{ isHitBox: true }}>
+            <boxGeometry args={[0.056, 0.048, 0.052]} />
+            <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+          </mesh>
+          <mesh position={[0.014, 0.015, -0.008]} castShadow>
+            <boxGeometry args={[0.010, 0.036, 0.018]} />
             <meshStandardMaterial color="#64748b" metalness={0.8} roughness={0.4} />
           </mesh>
           <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
-            <cylinderGeometry args={[0.0065, 0.0065, 0.038, 14]} />
+            <cylinderGeometry args={[0.006, 0.006, 0.034, 14]} />
             <meshStandardMaterial color="#cbd5e1" metalness={0.88} roughness={0.25} />
           </mesh>
-          <mesh position={[-0.020, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
-            <cylinderGeometry args={[0.0055, 0.0055, 0.005, 14]} />
+          <mesh position={[-0.018, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[0.005, 0.005, 0.005, 14]} />
             <meshStandardMaterial color="#2563eb" roughness={0.35} />
           </mesh>
-          <mesh position={[0.020, 0.004, 0]}>
+          <mesh position={[0.018, 0.004, 0]}>
             <sphereGeometry args={[0.0036, 10, 10]} />
             <meshStandardMaterial
               color={telemetry.mixerActive ? '#f59e0b' : '#64748b'}
@@ -531,7 +647,7 @@ export const MixingAssembly: React.FC<MixingAssemblyProps> = ({ interaction, tel
         </group>
       </ComponentModel>
 
-      {/* 28. PT100 TEMPERATURE PROBE (Clear of impeller & walls) */}
+      {/* PT100 TEMPERATURE PROBE */}
       <ComponentModel id="temp-sensor" explodeOffset={[-0.04, 0.14, 0.04]} interaction={interaction}>
         <group position={[-0.084, 0.600, -0.102]}>
           <mesh userData={{ isHitBox: true }}>
@@ -557,7 +673,7 @@ export const MixingAssembly: React.FC<MixingAssemblyProps> = ({ interaction, tel
         </group>
       </ComponentModel>
 
-      {/* 24. UPPER CONDUCTIVITY (EC) PROBE */}
+      {/* UPPER CONDUCTIVITY (EC) PROBE */}
       <ComponentModel
         id="conductivity-probe-1"
         explodeOffset={[-0.06, 0.14, 0.05]}
@@ -587,7 +703,7 @@ export const MixingAssembly: React.FC<MixingAssemblyProps> = ({ interaction, tel
         </group>
       </ComponentModel>
 
-      {/* 25. LOWER CONDUCTIVITY (EC) PROBE */}
+      {/* LOWER CONDUCTIVITY (EC) PROBE */}
       <ComponentModel
         id="conductivity-probe-2"
         explodeOffset={[0.06, 0.14, 0.05]}

@@ -68,6 +68,7 @@ export const ProcessAnimation: React.FC<ProcessAnimationProps> = ({
     recipe.targetBatchMassG === DEFAULT_RECIPE.targetBatchMassG &&
     recipe.ratioA === DEFAULT_RECIPE.ratioA &&
     recipe.ratioB === DEFAULT_RECIPE.ratioB &&
+    recipe.mixerSpeedRpm === DEFAULT_RECIPE.mixerSpeedRpm &&
     recipe.colorA === DEFAULT_RECIPE.colorA &&
     recipe.colorB === DEFAULT_RECIPE.colorB;
 
@@ -314,6 +315,26 @@ export const ProcessAnimation: React.FC<ProcessAnimationProps> = ({
               {recipe.ratioB} ({telemetry.plannedTargetMassBG.toFixed(0)}g)
             </span>
           </div>
+
+          <div className="flex items-center gap-1.5 pt-0.5 text-[10px]">
+            <span className="font-semibold text-slate-700 whitespace-nowrap shrink-0">
+              Servo Speed:
+            </span>
+            <input
+              type="range"
+              aria-label="HG-KNS23 Servo Mixing Speed"
+              min={50}
+              max={400}
+              step={10}
+              disabled={recipeLocked}
+              value={recipe.mixerSpeedRpm}
+              onChange={(e) => onUpdateRecipe({ mixerSpeedRpm: Number(e.target.value) })}
+              className="flex-1 min-w-[40px] accent-rose-600 disabled:opacity-50"
+            />
+            <span className="font-mono font-semibold text-slate-800 whitespace-nowrap shrink-0">
+              {recipe.mixerSpeedRpm} RPM
+            </span>
+          </div>
         </div>
 
         <div className="flex items-center justify-between pt-1.5 border-t border-slate-100 text-[10px]">
@@ -327,7 +348,7 @@ export const ProcessAnimation: React.FC<ProcessAnimationProps> = ({
             </span>
             <span className="font-mono text-slate-500">{mixResult.hex}</span>
           </div>
-          <span className="text-[9px] text-slate-500">24V Ambient Mix (No Heater/VFD)</span>
+          <span className="text-[9px] text-slate-500">HG-KNS23 1:1 Direct Servo</span>
         </div>
 
         {recipeLocked && (

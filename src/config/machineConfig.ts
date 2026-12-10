@@ -50,6 +50,28 @@ export const DEFAULT_CONVEYOR_CONFIG: ConveyorConfig = {
   outfeedSensorOffsetMm: 155,
 };
 
+export const MIXER_SERVO_SPEC = {
+  motorModel: 'HG-KNS23', // Standard without brake (NOT HG-KNS23B)
+  driveModel: 'MR-JET-20G',
+  ratedPowerW: 200,
+  ratedVoltageV: 200,
+  ratedSpeedRpm: 3000,
+  maxSpeedRpm: 6000,
+  ratedTorqueNm: 0.637,
+  maxTorqueNm: 1.9,
+  encoderResolution: '22-bit absolute',
+  minOperatingSpeedRpm: 50,
+  maxOperatingSpeedRpm: 400,
+  defaultOperatingSpeedRpm: 200,
+  transmissionRatio: '1:1 Direct Drive',
+  communication: 'CC-Link IE Field Network Basic',
+  motorBodyMm: { width: 60, heightProfile: 77.1, lengthBodyNoBrake: 106.6, pilotDia: 50, pilotDepth: 5, holePcd: 70, shaftDia: 14, shaftLen: 30 },
+  driveBodyMm: { width: 40, height: 196, depth: 205 },
+  mountingPlateMm: { length: 100, width: 100, thickness: 6 },
+  couplingProposedMm: { motorBore: 14, shaftBore: 8, od: 32, length: 40 },
+  mixingShaft: { material: 'SS316', diameterMm: 8 },
+};
+
 // Shared world placement coordinates (meters) inside 1000 x 600 x 1150 mm envelope
 export const MACHINE_LAYOUT = {
   // Mixing bay & nozzle center (X = -50 mm) aligns directly over conveyor center!

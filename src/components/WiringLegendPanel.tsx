@@ -10,19 +10,19 @@ const WIRING_LEGEND = [
   {
     color: '#DC2626',
     name: 'RED — Main AC Power',
-    path: 'Main Isolator → MCBs / RCCB → 24V SMPS & Motor Contactor',
+    path: 'Main Isolator → MCBs / RCCB → 24V SMPS, Motor Contactor & MR-JET-20G (200–240 V AC)',
     status: 'Finalized / Ratings pending load calc',
   },
   {
     color: '#EA580C',
-    name: 'ORANGE — Motor Power',
-    path: 'Contactor → Overload Protection → Fixed-Speed Conveyor Motor (plus Agitator Starter)',
-    status: 'Finalized fixed-speed architecture (No VFD/Servo)',
+    name: 'ORANGE — Motor & Servo Drive Power',
+    path: 'MR-JET-20G (U/V/W) → HG-KNS23 (200W) | Contactor → Overload → Fixed-Speed Conveyor Motor',
+    status: 'Finalized servo mixer + fixed-speed conveyor',
   },
   {
     color: '#2563EB',
-    name: 'BLUE — 24 V DC Control & Discrete I/O',
-    path: '24V SMPS → FX5U PLC → Interposing Relays → Pumps A/B, Filling Valve, 5/2 Valve & Sensors',
+    name: 'BLUE — 24 V DC Control, Discrete I/O & CN2 Encoder',
+    path: '24V SMPS → FX5U PLC → Relays → Pumps/Valves | HG-KNS23 22-bit Encoder CN2 ↔ MR-JET-20G',
     status: 'Finalized',
   },
   {
@@ -39,8 +39,8 @@ const WIRING_LEGEND = [
   },
   {
     color: '#06B6D4',
-    name: 'CYAN — Ethernet Communication',
-    path: 'FX5U-32MT/ES PLC ↔ Ethernet Switch ↔ GS2107 HMI & Digital Twin Backend/API',
+    name: 'CYAN — Ethernet / CC-Link IE Field Basic',
+    path: 'FX5U-32MT/ES PLC ↔ Ethernet Switch ↔ MR-JET-20G, GS2107 HMI & DT Backend',
     status: 'Finalized (Telemetry read-only by default)',
   },
   {
@@ -52,12 +52,16 @@ const WIRING_LEGEND = [
   {
     color: '#64748B',
     name: 'GREY — Mechanical Linkages',
-    path: 'Tank Support Ring → 4× Load Cells | Agitator Motor → Jaw Coupling → Shaft | Cylinder → Stopper Gate',
+    path: 'Tank Support Ring → 4× Load Cells | HG-KNS23 → 14/8 Jaw Coupling → Support Bearing → SS316 Ø8 Shaft | Cylinder → Gate',
     status: 'Mechanical Assembly',
   },
 ];
 
 const SIGNAL_CHAINS = [
+  {
+    title: 'Servo Mixing Drive Chain (1:1 Direct)',
+    chain: 'FX5U-32MT/ES (CC-Link IE Field Basic) ↔ MR-JET-20G (200W, 200–240V AC) → U/V/W + 22-bit CN2 ↔ HG-KNS23 (50–400 RPM)',
+  },
   {
     title: 'Gravimetric Weighing Chain (Prototype)',
     chain: 'Load Cells (mV/V) → Junction Box → HX711 ADC → ESP32 (Filter/Stability) → RS-485 Modbus RTU → FX5U Master',

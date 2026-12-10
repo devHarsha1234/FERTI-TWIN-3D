@@ -13,6 +13,7 @@ interface ElectricalAssemblyProps {
 const INTERIOR_PANEL_IDS = new Set([
   'mitsubishi-plc',
   'mxf100-pac',
+  'mr-jet-20g',
   'esp32-sensor-node',
   'hx711-adc',
   'ec-interface-1',
@@ -69,7 +70,7 @@ export const ElectricalAssembly: React.FC<ElectricalAssemblyProps> = ({
       upperEc: telemetry.upperConductivity,
       lowerEc: telemetry.lowerConductivity,
       mixtureColor: telemetry.finalMixtureColor,
-      servoActive: telemetry.conveyorRunning,
+      servoActive: telemetry.mixerActive,
       weightStabilityState: telemetry.weightStabilityState,
     });
     hmi.texture.needsUpdate = true;
@@ -345,9 +346,9 @@ export const ElectricalAssembly: React.FC<ElectricalAssemblyProps> = ({
         </group>
       </ComponentModel>
 
-      {/* ETHERNET INTERFACE / SWITCH MODULE (PLC <-> HMI & Digital Twin) */}
+      {/* ETHERNET INTERFACE / SWITCH MODULE (PLC <-> MR-JET-20G CC-Link IE Basic, HMI & DT) */}
       <ComponentModel id="ethernet-comms" explodeOffset={[0.18, 0.04, 0.10]} interaction={interaction}>
-        <group position={[0.398, 0.960, -0.244]}>
+        <group position={[0.395, 0.960, -0.244]}>
           <mesh userData={{ isHitBox: true }}>
             <boxGeometry args={[0.068, 0.100, 0.085]} />
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />
@@ -392,26 +393,26 @@ export const ElectricalAssembly: React.FC<ElectricalAssemblyProps> = ({
       </ComponentModel>
 
       {/* ===================================================================
-          RAIL 2 (Y = 0.810): ESP32 SENSOR FRONT-END INTERFACES
+          RAIL 2 (Y = 0.810): ESP32 SENSOR FRONT-END INTERFACES (clear of MR-JET-20G bay)
          =================================================================== */}
 
       {/* HX711 LOAD-CELL ADC */}
       <ComponentModel id="hx711-adc" explodeOffset={[0.10, 0.03, 0.10]} interaction={interaction}>
-        <group position={[0.165, 0.810, -0.250]}>
+        <group position={[0.155, 0.810, -0.250]}>
           <mesh userData={{ isHitBox: true }}>
-            <boxGeometry args={[0.060, 0.082, 0.070]} />
+            <boxGeometry args={[0.056, 0.082, 0.070]} />
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />
           </mesh>
           <mesh castShadow>
-            <boxGeometry args={[0.046, 0.070, 0.052]} />
+            <boxGeometry args={[0.044, 0.070, 0.052]} />
             <meshStandardMaterial color="#1e293b" roughness={0.45} />
           </mesh>
           <mesh position={[0, 0.004, 0.027]}>
-            <boxGeometry args={[0.034, 0.052, 0.004]} />
+            <boxGeometry args={[0.032, 0.052, 0.004]} />
             <meshStandardMaterial color="#15803d" roughness={0.48} />
           </mesh>
           <mesh position={[0, 0.016, 0.030]}>
-            <boxGeometry args={[0.022, 0.012, 0.003]} />
+            <boxGeometry args={[0.020, 0.012, 0.003]} />
             <meshStandardMaterial color="#22c55e" emissive="#22c55e" emissiveIntensity={0.65} />
           </mesh>
         </group>
@@ -419,21 +420,21 @@ export const ElectricalAssembly: React.FC<ElectricalAssemblyProps> = ({
 
       {/* MAX31865 PT100 RTD INTERFACE */}
       <ComponentModel id="max31865-rtd" explodeOffset={[0.12, 0.03, 0.10]} interaction={interaction}>
-        <group position={[0.238, 0.810, -0.250]}>
+        <group position={[0.215, 0.810, -0.250]}>
           <mesh userData={{ isHitBox: true }}>
-            <boxGeometry args={[0.060, 0.082, 0.070]} />
+            <boxGeometry args={[0.056, 0.082, 0.070]} />
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />
           </mesh>
           <mesh castShadow>
-            <boxGeometry args={[0.046, 0.070, 0.052]} />
+            <boxGeometry args={[0.044, 0.070, 0.052]} />
             <meshStandardMaterial color="#1e293b" roughness={0.45} />
           </mesh>
           <mesh position={[0, 0.004, 0.027]}>
-            <boxGeometry args={[0.034, 0.052, 0.004]} />
+            <boxGeometry args={[0.032, 0.052, 0.004]} />
             <meshStandardMaterial color="#9a3412" roughness={0.48} />
           </mesh>
           <mesh position={[0, 0.016, 0.030]}>
-            <boxGeometry args={[0.022, 0.012, 0.003]} />
+            <boxGeometry args={[0.020, 0.012, 0.003]} />
             <meshStandardMaterial color="#f59e0b" emissive="#f59e0b" emissiveIntensity={0.6} />
           </mesh>
         </group>
@@ -441,9 +442,9 @@ export const ElectricalAssembly: React.FC<ElectricalAssemblyProps> = ({
 
       {/* INDEPENDENT EC INTERFACE CIRCUIT #1 (UPPER PROBE) */}
       <ComponentModel id="ec-interface-1" explodeOffset={[0.14, 0.03, 0.10]} interaction={interaction}>
-        <group position={[0.310, 0.810, -0.250]}>
+        <group position={[0.275, 0.810, -0.250]}>
           <mesh userData={{ isHitBox: true }}>
-            <boxGeometry args={[0.058, 0.082, 0.070]} />
+            <boxGeometry args={[0.056, 0.082, 0.070]} />
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />
           </mesh>
           <mesh castShadow>
@@ -463,9 +464,9 @@ export const ElectricalAssembly: React.FC<ElectricalAssemblyProps> = ({
 
       {/* INDEPENDENT EC INTERFACE CIRCUIT #2 (LOWER PROBE) */}
       <ComponentModel id="ec-interface-2" explodeOffset={[0.16, 0.03, 0.10]} interaction={interaction}>
-        <group position={[0.382, 0.810, -0.250]}>
+        <group position={[0.335, 0.810, -0.250]}>
           <mesh userData={{ isHitBox: true }}>
-            <boxGeometry args={[0.058, 0.082, 0.070]} />
+            <boxGeometry args={[0.056, 0.082, 0.070]} />
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />
           </mesh>
           <mesh castShadow>
@@ -484,7 +485,69 @@ export const ElectricalAssembly: React.FC<ElectricalAssemblyProps> = ({
       </ComponentModel>
 
       {/* ===================================================================
-          RAIL 3 (Y = 0.640): MXF100-16-N32 PAC (PROVISIONAL), RELAYS, CONTACTOR, OVERLOAD, 24V SMPS
+          RIGHT SERVO BAY: MITSUBISHI MR-JET-20G SERVO AMPLIFIER
+          Verified body: 40 W x 196 H x 205 D mm; >125 mm top/bottom vent & cable clearance
+         =================================================================== */}
+      <ComponentModel id="mr-jet-20g" explodeOffset={[0.20, 0.02, 0.14]} interaction={interaction}>
+        <group position={[0.420, 0.690, -0.165]}>
+          <mesh userData={{ isHitBox: true }}>
+            <boxGeometry args={[0.062, 0.214, 0.222]} />
+            <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+          </mesh>
+          {/* Main white/light-grey MELSERVO-JET amplifier housing (40 x 196 x 205 mm) */}
+          <mesh castShadow receiveShadow>
+            <boxGeometry args={[0.040, 0.196, 0.205]} />
+            <meshStandardMaterial color="#e2e8f0" roughness={0.38} metalness={0.22} />
+          </mesh>
+          {/* Rear aluminum heatsink chassis & fins */}
+          <mesh position={[0, 0, -0.095]} castShadow>
+            <boxGeometry args={[0.038, 0.190, 0.022]} />
+            <meshStandardMaterial color="#64748b" metalness={0.82} roughness={0.3} />
+          </mesh>
+          {/* Front dark recessed bezel + Mitsubishi red stripe */}
+          <mesh position={[0, 0.008, 0.103]}>
+            <boxGeometry args={[0.032, 0.160, 0.003]} />
+            <meshStandardMaterial color="#0f172a" roughness={0.35} metalness={0.35} />
+          </mesh>
+          <mesh position={[0, 0.090, 0.103]}>
+            <boxGeometry args={[0.036, 0.010, 0.003]} />
+            <meshStandardMaterial color="#dc2626" roughness={0.32} />
+          </mesh>
+          {/* 5-digit LED readout / RUN indicator */}
+          <mesh position={[0, 0.062, 0.105]}>
+            <boxGeometry args={[0.022, 0.014, 0.002]} />
+            <meshStandardMaterial
+              color={telemetry.mixerActive ? '#22c55e' : '#38bdf8'}
+              emissive={telemetry.mixerActive ? '#22c55e' : '#0ea5e9'}
+              emissiveIntensity={telemetry.mixerActive ? 1.2 : 0.45}
+            />
+          </mesh>
+          {/* Charge / Alarm status LED */}
+          <mesh position={[-0.008, 0.038, 0.105]}>
+            <sphereGeometry args={[0.0032, 10, 10]} />
+            <meshStandardMaterial color="#ef4444" emissive="#dc2626" emissiveIntensity={0.85} />
+          </mesh>
+          {/* Top CN1A / CN1B CC-Link IE Field Network Basic RJ45 ports */}
+          {[-0.016, 0.016].map((pz, pi) => (
+            <mesh key={`cn1-${pi}`} position={[0, 0.099, 0.025 + pz]}>
+              <boxGeometry args={[0.016, 0.008, 0.018]} />
+              <meshStandardMaterial color="#06b6d4" emissive="#06b6d4" emissiveIntensity={0.45} />
+            </mesh>
+          ))}
+          {/* Bottom CN2 22-bit encoder connector + U/V/W motor output block */}
+          <mesh position={[0, -0.099, 0.042]}>
+            <boxGeometry args={[0.020, 0.010, 0.024]} />
+            <meshStandardMaterial color="#2563eb" roughness={0.35} />
+          </mesh>
+          <mesh position={[0, -0.099, -0.012]}>
+            <boxGeometry args={[0.026, 0.010, 0.038]} />
+            <meshStandardMaterial color="#ea580c" roughness={0.4} />
+          </mesh>
+        </group>
+      </ComponentModel>
+
+      {/* ===================================================================
+          RAIL 3 (Y = 0.640): MXF100-16-N32 PAC (PROVISIONAL), RELAYS, CONTACTOR, OVERLOAD
          =================================================================== */}
 
       {/* MITSUBISHI MXF100-16-N32 PAC (91 W x 90 H x 105 D mm verified physical size; PROVISIONAL) */}
@@ -512,14 +575,14 @@ export const ElectricalAssembly: React.FC<ElectricalAssemblyProps> = ({
 
       {/* INTERPOSING RELAYS */}
       <ComponentModel id="interposing-relays" explodeOffset={[0.12, 0, 0.12]} interaction={interaction}>
-        <group position={[0.254, 0.640, -0.250]}>
+        <group position={[0.246, 0.640, -0.250]}>
           <mesh userData={{ isHitBox: true }}>
-            <boxGeometry args={[0.068, 0.095, 0.072]} />
+            <boxGeometry args={[0.064, 0.095, 0.072]} />
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />
           </mesh>
           {[0, 1, 2, 3].map((ri) => (
-            <mesh key={ri} position={[(ri - 1.5) * 0.013, 0, 0]} castShadow>
-              <boxGeometry args={[0.010, 0.078, 0.052]} />
+            <mesh key={ri} position={[(ri - 1.5) * 0.012, 0, 0]} castShadow>
+              <boxGeometry args={[0.009, 0.078, 0.052]} />
               <meshStandardMaterial color="#2563eb" roughness={0.45} />
             </mesh>
           ))}
@@ -528,13 +591,13 @@ export const ElectricalAssembly: React.FC<ElectricalAssemblyProps> = ({
 
       {/* CONVEYOR MOTOR CONTACTOR */}
       <ComponentModel id="motor-contactor" explodeOffset={[0.14, 0, 0.12]} interaction={interaction}>
-        <group position={[0.316, 0.640, -0.246]}>
+        <group position={[0.304, 0.640, -0.246]}>
           <mesh userData={{ isHitBox: true }}>
-            <boxGeometry args={[0.058, 0.095, 0.075]} />
+            <boxGeometry args={[0.054, 0.095, 0.075]} />
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />
           </mesh>
           <mesh castShadow>
-            <boxGeometry args={[0.048, 0.084, 0.062]} />
+            <boxGeometry args={[0.044, 0.084, 0.062]} />
             <meshStandardMaterial color="#334155" roughness={0.42} metalness={0.4} />
           </mesh>
           <mesh position={[0, 0.016, 0.032]}>
@@ -550,13 +613,13 @@ export const ElectricalAssembly: React.FC<ElectricalAssemblyProps> = ({
 
       {/* MOTOR THERMAL OVERLOAD PROTECTION */}
       <ComponentModel id="overload-protection" explodeOffset={[0.16, 0, 0.12]} interaction={interaction}>
-        <group position={[0.366, 0.640, -0.248]}>
+        <group position={[0.354, 0.640, -0.248]}>
           <mesh userData={{ isHitBox: true }}>
-            <boxGeometry args={[0.048, 0.090, 0.072]} />
+            <boxGeometry args={[0.046, 0.090, 0.072]} />
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />
           </mesh>
           <mesh castShadow>
-            <boxGeometry args={[0.038, 0.078, 0.058]} />
+            <boxGeometry args={[0.036, 0.078, 0.058]} />
             <meshStandardMaterial color="#1f2937" roughness={0.45} />
           </mesh>
           <mesh position={[0, 0.010, 0.030]}>
@@ -566,9 +629,33 @@ export const ElectricalAssembly: React.FC<ElectricalAssemblyProps> = ({
         </group>
       </ComponentModel>
 
+      {/* ===================================================================
+          RAIL 4 (Y = 0.440): 6 A / 16 A MCBs, 24V SMPS, SEGREGATED TERMINALS & PE EARTHING
+         =================================================================== */}
+
+      {/* MCBs (6 A / 16 A branch protection), FUSES & SURGE PROTECTION */}
+      <ComponentModel id="mcbs-fuses" explodeOffset={[0.12, -0.04, 0.12]} interaction={interaction}>
+        <group position={[0.175, 0.440, -0.250]}>
+          <mesh userData={{ isHitBox: true }}>
+            <boxGeometry args={[0.098, 0.092, 0.070]} />
+            <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+          </mesh>
+          <mesh castShadow>
+            <boxGeometry args={[0.084, 0.080, 0.056]} />
+            <meshStandardMaterial color="#f1f5f9" roughness={0.45} />
+          </mesh>
+          {[-0.022, 0, 0.022].map((bx, bi) => (
+            <mesh key={bi} position={[bx, 0, 0.030]}>
+              <boxGeometry args={[0.014, 0.014, 0.009]} />
+              <meshStandardMaterial color={bi === 0 ? '#dc2626' : '#2563eb'} roughness={0.4} />
+            </mesh>
+          ))}
+        </group>
+      </ComponentModel>
+
       {/* 24V DC REGULATED INDUSTRIAL SMPS */}
-      <ComponentModel id="smps-24v" explodeOffset={[0.18, 0, 0.12]} interaction={interaction}>
-        <group position={[0.418, 0.640, -0.246]}>
+      <ComponentModel id="smps-24v" explodeOffset={[0.15, -0.04, 0.12]} interaction={interaction}>
+        <group position={[0.268, 0.440, -0.246]}>
           <mesh userData={{ isHitBox: true }}>
             <boxGeometry args={[0.068, 0.112, 0.078]} />
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />
@@ -584,33 +671,9 @@ export const ElectricalAssembly: React.FC<ElectricalAssemblyProps> = ({
         </group>
       </ComponentModel>
 
-      {/* ===================================================================
-          RAIL 4 (Y = 0.440): 6 A / 16 A MCBs, SEGREGATED TERMINALS & PE EARTHING
-         =================================================================== */}
-
-      {/* MCBs (6 A / 16 A branch protection), FUSES & SURGE PROTECTION */}
-      <ComponentModel id="mcbs-fuses" explodeOffset={[0.12, -0.04, 0.12]} interaction={interaction}>
-        <group position={[0.205, 0.440, -0.250]}>
-          <mesh userData={{ isHitBox: true }}>
-            <boxGeometry args={[0.105, 0.092, 0.070]} />
-            <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-          </mesh>
-          <mesh castShadow>
-            <boxGeometry args={[0.088, 0.080, 0.056]} />
-            <meshStandardMaterial color="#f1f5f9" roughness={0.45} />
-          </mesh>
-          {[-0.024, 0, 0.024].map((bx, bi) => (
-            <mesh key={bi} position={[bx, 0, 0.030]}>
-              <boxGeometry args={[0.014, 0.014, 0.009]} />
-              <meshStandardMaterial color={bi === 0 ? '#dc2626' : '#2563eb'} roughness={0.4} />
-            </mesh>
-          ))}
-        </group>
-      </ComponentModel>
-
       {/* SEGREGATED TERMINAL BLOCKS & PE EARTHING BUSBAR */}
       <ComponentModel id="terminal-blocks" explodeOffset={[0.18, -0.04, 0.12]} interaction={interaction}>
-        <group position={[0.355, 0.440, -0.252]}>
+        <group position={[0.372, 0.440, -0.252]}>
           <mesh userData={{ isHitBox: true }}>
             <boxGeometry args={[0.115, 0.084, 0.070]} />
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />

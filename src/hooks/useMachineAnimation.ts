@@ -93,6 +93,10 @@ export function useMachineAnimation() {
           partial.ratioB !== undefined
             ? Math.max(0, Math.min(5, partial.ratioB))
             : prev.recipe.ratioB,
+        mixerSpeedRpm:
+          partial.mixerSpeedRpm !== undefined
+            ? Math.max(50, Math.min(400, partial.mixerSpeedRpm))
+            : prev.recipe.mixerSpeedRpm ?? 200,
         heatingEnabled: false,
         tempLowLimitC:
           partial.tempLowLimitC !== undefined

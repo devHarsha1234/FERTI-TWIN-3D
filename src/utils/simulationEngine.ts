@@ -31,6 +31,7 @@ export interface BatchRecipe {
   targetBatchMassG: number; // Configurable mass setpoint (default 500 g)
   ratioA: number; // Mass ratio part A (default 3)
   ratioB: number; // Mass ratio part B (default 2)
+  mixerSpeedRpm: number; // HG-KNS23 direct 1:1 target speed (50-400 RPM, default 200 RPM)
   heatingEnabled: boolean; // Optional heating arrangement
   tempLowLimitC: number; // Configured illustrative lower limit
   tempHighLimitC: number; // Configured illustrative upper limit
@@ -138,6 +139,9 @@ export interface TelemetrySnapshot {
   dosingValveAOpen: boolean;
   dosingValveBOpen: boolean;
   mixerActive: boolean;
+  servoDriveReady: boolean;
+  servoTorquePct: number;
+  servoCommLink: string;
   heaterActive: boolean;
   solenoidOpen: boolean; // Bottom discharge/filling valve
   conveyorRunning: boolean;
@@ -167,6 +171,7 @@ export const DEFAULT_RECIPE: BatchRecipe = {
   targetBatchMassG: 500,
   ratioA: 3,
   ratioB: 2,
+  mixerSpeedRpm: 200, // HG-KNS23 1:1 direct-drive speed (50-400 RPM, default 200 RPM)
   heatingEnabled: false, // Ambient mixing; NO heater installed per finalized mechanical design
   tempLowLimitC: 20.0,
   tempHighLimitC: 38.0,
@@ -514,11 +519,12 @@ export function computeTelemetrySnapshot(
         const blendCap = nonUniformityAnomaly ? 0.58 : 1.0;
         vesselMixBlend = smoothstep01(p) * blendCap;
         mixingDurationSec = Number((p * stage.durationSec).toFixed(1));
+        const targetMixerRpm = Math.max(50, Math.min(400, recipe.mixerSpeedRpm ?? 200));
         rpm = nonUniformityAnomaly
-          ? Math.round(140 * Math.min(1, p * 2.5))
+          ? Math.round(Math.max(50, targetMixerRpm * 0.45) * Math.min(1, p * 2.5))
           : p < 0.88
-          ? Math.round(340 * Math.min(1, p * 3.0))
-          : Math.round(340 * (1 - (p - 0.88) / 0.12));
+          ? Math.round(targetMixerRpm * Math.min(1, p * 3.2))
+          : Math.round(targetMixerRpm * (1 - (p - 0.88) / 0.12));
 
         if (tempDeviationAnomaly) {
           temperatureC = Number((24.4 + 16.8 * smoothstep01(p)).toFixed(1)); // Exceeds 38.0 °C limit!
@@ -855,6 +861,9 @@ export function computeTelemetrySnapshot(
     dosingValveAOpen,
     dosingValveBOpen,
     mixerActive,
+    servoDriveReady: state.phase !== 'idle',
+    servoTorquePct: mixerActive ? Number(Math.min(100, 18 + (rpm / 400) * 32).toFixed(1)) : 0,
+    servoCommLink: 'CC-Link IE Field Basic',
     heaterActive,
     solenoidOpen,
     conveyorRunning,

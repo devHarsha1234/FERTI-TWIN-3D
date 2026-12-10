@@ -44,6 +44,7 @@ const VESSEL_INTERIOR_IDS = new Set([
 const CABINET_INTERIOR_IDS = new Set([
   'mitsubishi-plc',
   'mxf100-pac',
+  'mr-jet-20g',
   'esp32-sensor-node',
   'hx711-adc',
   'ec-interface-1',
