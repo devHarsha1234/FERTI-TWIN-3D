@@ -45,7 +45,7 @@ const DEFAULT_LAYERS: Record<ComponentCategory, boolean> = {
   mechanical: true,
   fluid: true,
   sensors: true,
-  'conveyor-servo': true,
+  'conveyor-pneumatics': true,
   electrical: true,
   safety: true,
 };
@@ -166,7 +166,7 @@ export function useComponentInteraction() {
       mechanical: val,
       fluid: val,
       sensors: val,
-      'conveyor-servo': val,
+      'conveyor-pneumatics': val,
       electrical: val,
       safety: val,
     });

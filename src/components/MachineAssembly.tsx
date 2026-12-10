@@ -6,6 +6,7 @@ import { MixingAssembly } from './assemblies/MixingAssembly';
 import { DischargeAssembly } from './assemblies/DischargeAssembly';
 import { ConveyorAssembly } from './assemblies/ConveyorAssembly';
 import { ElectricalAssembly } from './assemblies/ElectricalAssembly';
+import { WiringAndPneumaticsAssembly } from './assemblies/WiringAndPneumaticsAssembly';
 import { EngineeringDimensions } from './EngineeringDimensions';
 import { TelemetrySnapshot } from '../hooks/useMachineAnimation';
 
@@ -28,6 +29,10 @@ export const MachineAssembly: React.FC<MachineAssemblyProps> = ({
       <DischargeAssembly interaction={interaction} telemetry={telemetry} />
       <ConveyorAssembly interaction={interaction} telemetry={telemetry} />
       <ElectricalAssembly interaction={interaction} telemetry={telemetry} />
+      <WiringAndPneumaticsAssembly
+        visible={interaction.showConnections}
+        telemetry={telemetry}
+      />
       <EngineeringDimensions visible={showDimensions} />
     </group>
   );

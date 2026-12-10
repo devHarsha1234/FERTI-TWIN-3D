@@ -13,14 +13,17 @@ import {
 import { calculateMixtureColor } from '../src/utils/liquidColorMixing.ts';
 import { PROCESS_STAGES } from '../src/data/processStages.ts';
 
-test('initial IDLE state starts clean with empty vessel, empty containers, and stopped actuators', () => {
+test('initial IDLE state starts clean with empty tank, safe gate, and stopped conveyor', () => {
   const initial = createInitialSimulationState();
   const t = computeTelemetrySnapshot(initial);
 
   assert.equal(t.phase, 'idle');
   assert.equal(t.machineStatus, 'READY');
+  assert.equal(t.targetBatchMassG, 500);
+  assert.equal(t.targetMassAG, 300);
+  assert.equal(t.plannedTargetMassBG, 200);
+  assert.equal(t.configuredRatioLabel, '3:2');
   assert.equal(t.vesselWeightG, 0);
-  assert.equal(t.fillWeightG, 0);
   assert.equal(t.vesselLevel, 0);
   assert.equal(t.activeContainerFill, 0);
   assert.equal(t.completedContainers.length, 0);
@@ -28,94 +31,83 @@ test('initial IDLE state starts clean with empty vessel, empty containers, and s
   assert.equal(t.pumpBActive, false);
   assert.equal(t.mixerActive, false);
   assert.equal(t.solenoidOpen, false);
-  assert.equal(t.infeedRunning, false);
-  assert.equal(t.outfeedRunning, false);
+  assert.equal(t.conveyorRunning, false);
+  assert.equal(t.gateExtendedSensor, true);
 });
 
-test('full operating sequence transitions cleanly through all stages and preserves liquid colors', () => {
+test('full 3:2 mass-based KNO3+MKP sequence completes with pneumatic gating & consistent green fill', () => {
   const expectedMix = calculateMixtureColor(
-    { color: '#2563EB', volumeMl: 500 },
-    { color: '#FACC15', volumeMl: 500 }
+    { color: '#2563EB', volumeMl: 300 },
+    { color: '#FACC15', volumeMl: 200 }
   ).hex;
 
   let sim = startSimulation(createInitialSimulationState());
-  assert.equal(sim.phase, 'active');
-  assert.equal(PROCESS_STAGES[sim.stageIndex].id, 'dosing-a');
+  assert.equal(PROCESS_STAGES[sim.stageIndex].id, 'fill-a');
 
-  // Stage 1: Dosing A midpoint -> Pump A active, blue liquid entering, Tank A dropping
-  sim = advanceSimulation(sim, 2.1); // ~50% of 4.2s
-  // Advance carefully via small ticks
-  sim = createInitialSimulationState();
-  sim = startSimulation(sim);
+  // Stage 2: FILL A midpoint -> Pump A & Dosing Valve A active, Tank A dropping, Blue liquid
   for (let i = 0; i < 21; i++) sim = advanceSimulation(sim, 0.1);
   let t = computeTelemetrySnapshot(sim);
-  assert.equal(t.stage.id, 'dosing-a');
+  assert.equal(t.stage.id, 'fill-a');
   assert.equal(t.pumpAActive, true);
+  assert.equal(t.dosingValveAOpen, true);
   assert.equal(t.pumpBActive, false);
   assert.equal(t.vesselUnifiedColor, '#2563EB');
-  assert.ok(t.vesselWeightG > 200 && t.vesselWeightG < 300);
+  assert.ok(t.actualMassAG > 120 && t.actualMassAG < 180);
 
-  // Advance through Stage 2 (dosing-b): Ingredient A remains intact beneath Ingredient B
-  while (PROCESS_STAGES[sim.stageIndex].id === 'dosing-a') {
+  // Advance into FILL B: Liquid A stays intact beneath Liquid B; PLC calculates Target B = 200 g
+  while (PROCESS_STAGES[sim.stageIndex].id === 'fill-a') {
     sim = advanceSimulation(sim, 0.1);
   }
-  assert.equal(PROCESS_STAGES[sim.stageIndex].id, 'dosing-b');
+  assert.equal(PROCESS_STAGES[sim.stageIndex].id, 'fill-b');
   for (let i = 0; i < 21; i++) sim = advanceSimulation(sim, 0.1);
   t = computeTelemetrySnapshot(sim);
-  assert.equal(t.pumpAActive, false);
   assert.equal(t.pumpBActive, true);
+  assert.equal(t.dosingValveBOpen, true);
+  assert.equal(t.plcCalculatedTargetBG, 200);
   assert.equal(t.isSeparatedIngredients, true);
-  assert.ok(t.vesselLayerALevel > 0.3, 'Ingredient A layer must remain intact during B dosing');
-  assert.ok(t.vesselLayerBLevel > 0.1, 'Ingredient B layer must grow during B dosing');
-  assert.equal(t.vesselLayerAColor, '#2563EB');
-  assert.equal(t.vesselLayerBColor, '#FACC15');
+  assert.ok(t.vesselLayerALevel > 0.2, 'KNO3 layer must remain intact beneath MKP');
+  assert.ok(t.vesselLayerBLevel > 0.05, 'MKP layer must accumulate on top');
 
-  // Advance into Stage 3 (mixing): agitator spins and mixBlend progresses smoothly 0 -> 1
-  while (PROCESS_STAGES[sim.stageIndex].id === 'dosing-b') {
+  // Advance into MIX + HEAT: Agitator & heater operate, EC trend populates, liquid blends smoothly
+  while (PROCESS_STAGES[sim.stageIndex].id === 'fill-b') {
     sim = advanceSimulation(sim, 0.1);
   }
-  assert.equal(PROCESS_STAGES[sim.stageIndex].id, 'mixing');
-  for (let i = 0; i < 25; i++) sim = advanceSimulation(sim, 0.1);
+  assert.equal(PROCESS_STAGES[sim.stageIndex].id, 'mix-heat');
+  for (let i = 0; i < 28; i++) sim = advanceSimulation(sim, 0.1);
   t = computeTelemetrySnapshot(sim);
   assert.equal(t.mixerActive, true);
+  assert.equal(t.heaterActive, true);
   assert.ok(t.rpm > 100);
-  assert.ok(t.vesselMixBlend > 0.2 && t.vesselMixBlend < 0.8);
+  assert.ok(t.ecTrend.length >= 3);
+  assert.ok(t.vesselMixBlend > 0.3 && t.vesselMixBlend < 0.9);
 
-  // Advance to Stage 4 (final-mixture): homogeneous mixture color, mixer off
-  while (PROCESS_STAGES[sim.stageIndex].id === 'mixing') {
+  // Advance to DISCHARGE: uniform mixture ready, valve still waits for bottle gate lock
+  while (PROCESS_STAGES[sim.stageIndex].id === 'mix-heat') {
     sim = advanceSimulation(sim, 0.1);
   }
-  assert.equal(PROCESS_STAGES[sim.stageIndex].id, 'final-mixture');
+  assert.equal(PROCESS_STAGES[sim.stageIndex].id, 'discharge');
   t = computeTelemetrySnapshot(sim);
-  assert.equal(t.mixerActive, false);
-  assert.equal(t.rpm, 0);
   assert.equal(t.isSeparatedIngredients, false);
   assert.equal(t.vesselUnifiedColor, expectedMix);
-  assert.equal(t.vesselWeightG, 1000);
-
-  // Advance to Stage 5 (container-positioning): servo advances container, solenoid still closed
-  while (PROCESS_STAGES[sim.stageIndex].id === 'final-mixture') {
-    sim = advanceSimulation(sim, 0.1);
-  }
-  assert.equal(PROCESS_STAGES[sim.stageIndex].id, 'container-positioning');
-  t = computeTelemetrySnapshot(sim);
-  assert.equal(t.infeedRunning, true);
+  assert.equal(t.vesselWeightG, 500);
   assert.equal(t.solenoidOpen, false);
 
-  // Advance to Stage 6 (discharge-filling): mass conserved and mixture color retained
-  while (PROCESS_STAGES[sim.stageIndex].id === 'container-positioning') {
+  // Advance into CONVEY: during fill sub-window (p ~ 0.45), gate is extended, PE active, valve open
+  while (PROCESS_STAGES[sim.stageIndex].id === 'discharge') {
     sim = advanceSimulation(sim, 0.1);
   }
-  assert.equal(PROCESS_STAGES[sim.stageIndex].id, 'discharge-filling');
-  for (let i = 0; i < 24; i++) sim = advanceSimulation(sim, 0.1);
+  assert.equal(PROCESS_STAGES[sim.stageIndex].id, 'convey');
+  for (let i = 0; i < 34; i++) sim = advanceSimulation(sim, 0.1);
   t = computeTelemetrySnapshot(sim);
+  assert.equal(t.gateExtendedSensor, true);
+  assert.equal(t.fillingStationDetected, true);
   assert.equal(t.solenoidOpen, true);
+  assert.equal(t.conveyorContactorEngaged, false);
   assert.equal(t.dischargeLiquidColor, expectedMix);
   assert.equal(t.activeContainerColor, expectedMix);
-  assert.equal(t.activeContainerX, 0.02);
-  assert.ok(Math.abs(t.vesselWeightG + t.fillWeightG - 1000) < 0.2);
+  assert.ok(t.activeContainerFill > 0.2);
 
-  // Complete Stage 7 (outfeed-transport) -> CYCLE COMPLETE
+  // Complete cycle
   while (sim.phase === 'active') {
     sim = advanceSimulation(sim, 0.1);
   }
@@ -123,70 +115,104 @@ test('full operating sequence transitions cleanly through all stages and preserv
   assert.equal(t.phase, 'complete');
   assert.equal(t.machineStatus, 'CYCLE COMPLETE');
   assert.equal(t.solenoidOpen, false);
-  assert.equal(t.outfeedRunning, false);
+  assert.equal(t.conveyorRunning, false);
   assert.equal(t.completedContainers.length, 1);
   assert.equal(t.completedContainers[0].color, expectedMix);
 });
 
-test('pausing freezes all actuators without losing process progress or liquid levels', () => {
+test('PLC compensates Target B proportionally during slow-dosing-a anomaly and raises DT alert', () => {
+  let sim = createInitialSimulationState(undefined, 'slow-dosing-a');
+  sim = jumpSimulationToStage(sim, 1); // FILL B
+  const t = computeTelemetrySnapshot(sim);
+  // In slow-dosing-a, actual A = 300 * 0.92 = 276.0 g, so PLC B target = 276 * (2/3) = 184.0 g
+  assert.equal(t.postFillAWeightG, 276);
+  assert.equal(t.plcCalculatedTargetBG, 184);
+  assert.equal(t.intelligence.dosingStatus, 'ABNORMAL DOSING RATE');
+  assert.ok(t.intelligence.activeAlarms.length >= 1);
+});
+
+test('pausing stops all active pumps, agitator, heater, valve, and conveyor contactor', () => {
   let sim = startSimulation(createInitialSimulationState());
   for (let i = 0; i < 15; i++) sim = advanceSimulation(sim, 0.1);
-  const beforePause = computeTelemetrySnapshot(sim);
-  assert.equal(beforePause.pumpAActive, true);
+  const running = computeTelemetrySnapshot(sim);
+  assert.equal(running.pumpAActive, true);
 
   sim = pauseSimulation(sim);
   const paused = computeTelemetrySnapshot(sim);
   assert.equal(paused.machineStatus, 'PAUSED');
   assert.equal(paused.pumpAActive, false);
   assert.equal(paused.mixerActive, false);
+  assert.equal(paused.heaterActive, false);
   assert.equal(paused.solenoidOpen, false);
-  assert.equal(paused.vesselWeightG, beforePause.vesselWeightG);
+  assert.equal(paused.conveyorContactorEngaged, false);
+  assert.equal(paused.vesselWeightG, running.vesselWeightG);
 });
 
-test('consecutive cycles preserve previous output containers and reset clears cleanly', () => {
+test('consecutive cycles preserve previous output containers and reset restores clean IDLE', () => {
   let sim = startSimulation(createInitialSimulationState());
   while (sim.phase === 'active') {
     sim = advanceSimulation(sim, 0.1);
   }
   assert.equal(sim.completedContainers.length, 1);
 
-  // Change recipe for Cycle 2 (yellow-heavy)
   sim = {
     ...sim,
-    recipe: { colorA: '#2563EB', volumeA: 200, colorB: '#FACC15', volumeB: 800 },
+    recipe: { ...sim.recipe, ratioA: 1, ratioB: 4 },
   };
   sim = startSimulation(sim);
-  assert.equal(sim.batchNumber, 2);
   while (sim.phase === 'active') {
     sim = advanceSimulation(sim, 0.1);
   }
   assert.equal(sim.completedContainers.length, 2);
   assert.notEqual(sim.completedContainers[0].color, sim.completedContainers[1].color);
 
-  // Reset wipes batch state back to IDLE
   sim = resetSimulation(sim);
   const resetSnap = computeTelemetrySnapshot(sim);
   assert.equal(resetSnap.phase, 'idle');
   assert.equal(resetSnap.completedContainers.length, 0);
   assert.equal(resetSnap.vesselWeightG, 0);
-  assert.equal(resetSnap.tankALevel, 0.9);
-  assert.equal(resetSnap.tankBLevel, 0.9);
 });
 
-test('zero-volume ingredient B keeps pump B inactive and mixture pure blue', () => {
-  let sim = createInitialSimulationState({
-    colorA: '#2563EB',
-    volumeA: 500,
-    colorB: '#FACC15',
-    volumeB: 0,
-  });
-  sim = jumpSimulationToStage(sim, 1); // dosing-b
-  sim = startSimulation(sim);
-  const t = computeTelemetrySnapshot(sim);
-  assert.equal(t.pumpBActive, false);
-  assert.equal(t.finalMixtureColor, '#2563EB');
+test('ec-non-uniformity and temp-deviation scenarios flag correct Digital Twin alerts', () => {
+  const nonUniform = computeTelemetrySnapshot(
+    jumpSimulationToStage(createInitialSimulationState(undefined, 'ec-non-uniformity'), 2)
+  );
+  assert.equal(nonUniform.intelligence.uniformityStatus, 'NON-UNIFORMITY ALERT');
+  assert.equal(nonUniform.mixingEndpointStatus, 'NON-UNIFORM');
 
-  const next = stepNextStage(createInitialSimulationState());
-  assert.equal(next.stageIndex, 0);
-  assert.equal(next.phase, 'active');
+  const overTemp = computeTelemetrySnapshot(
+    jumpSimulationToStage(createInitialSimulationState(undefined, 'temp-deviation'), 2)
+  );
+  assert.equal(overTemp.intelligence.thermalStatus, 'LIMIT DEVIATION');
+  assert.equal(overTemp.heaterActive, false);
+
+  const stepped = stepNextStage(createInitialSimulationState());
+  assert.equal(stepped.phase, 'active');
+  assert.equal(stepped.stageIndex, 0);
+});
+
+test('dosing pause & settling captures stable weight before Target B; mixing marks live load cell vibration-affected', () => {
+  // Check settling window in FILL A (p = 0.82 -> pump paused while fluid settles)
+  let sim = startSimulation(createInitialSimulationState());
+  sim = { ...sim, stageIndex: 0, stageProgress: 0.82 };
+  let t = computeTelemetrySnapshot(sim);
+  assert.equal(t.pumpAActive, false, 'Pump A must pause during settling window');
+  assert.equal(t.dosingValveAOpen, false);
+  assert.equal(t.isDosingSettling, true);
+  assert.equal(t.weightStabilityState, 'SETTLING');
+  assert.equal(t.actualMassAG, 300);
+
+  // Late FILL A settling (p = 0.94 -> STABLE CAPTURED)
+  sim = { ...sim, stageProgress: 0.94 };
+  t = computeTelemetrySnapshot(sim);
+  assert.equal(t.weightStabilityState, 'STABLE CAPTURED');
+  assert.equal(t.isWeightAuthoritative, true);
+  assert.equal(t.capturedBatchMassG, 300);
+
+  // Active mixing (MIX + HEAT at p = 0.52) -> load cell flagged vibration-affected & non-authoritative
+  sim = { ...sim, stageIndex: 2, stageProgress: 0.52 };
+  t = computeTelemetrySnapshot(sim);
+  assert.equal(t.weightStabilityState, 'VIBRATION-AFFECTED');
+  assert.equal(t.isWeightAuthoritative, false);
+  assert.equal(t.capturedBatchMassG, 500);
 });

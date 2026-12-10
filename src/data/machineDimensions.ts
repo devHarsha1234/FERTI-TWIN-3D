@@ -19,7 +19,7 @@ export const MACHINE_DIMENSIONS: DimensionSpec[] = [
     start: [-0.84, 0.02, 0.44],
     end: [0.84, 0.02, 0.44],
     labelPos: [0.0, 0.05, 0.50],
-    note: 'Covers Infeed Conveyor, isolated Filling Nest, and Outfeed Conveyor.',
+    note: 'Covers continuous fixed-speed flat-belt conveyor from infeed to collection deck.',
   },
   {
     id: 'overall-depth',
@@ -28,7 +28,7 @@ export const MACHINE_DIMENSIONS: DimensionSpec[] = [
     start: [0.92, 0.02, -0.40],
     end: [0.92, 0.02, 0.44],
     labelPos: [1.02, 0.05, 0.02],
-    note: 'Includes rear process/control skid and front conveyor line.',
+    note: 'Includes rear process/control skid and front gated filling conveyor.',
   },
   {
     id: 'overall-height',
@@ -41,12 +41,12 @@ export const MACHINE_DIMENSIONS: DimensionSpec[] = [
   },
   {
     id: 'vessel-capacity',
-    label: 'Mixing Vessel',
-    value: '2–3 L (Ø ~210 × 340 mm)',
+    label: 'Common Mixing Tank',
+    value: 'Ø ~210 × 340 mm (2–3 L Prov.)',
     start: [0.16, 0.52, -0.14],
     end: [0.16, 0.86, -0.14],
     labelPos: [0.24, 0.69, -0.14],
-    note: 'Vertical cylindrical vessel mounted above vessel load-cell platform.',
+    note: 'Supported by matched load-cell assembly & overload stops.',
   },
   {
     id: 'conveyor-height',
@@ -55,7 +55,7 @@ export const MACHINE_DIMENSIONS: DimensionSpec[] = [
     start: [-0.84, 0.0, 0.24],
     end: [-0.84, 0.24, 0.24],
     labelPos: [-0.94, 0.12, 0.24],
-    note: 'Matches stationary isolated weighing nest elevation.',
+    note: 'Continuous belt deck aligned beneath filling nozzle and pneumatic stopper gate.',
   },
   {
     id: 'panel-bay',
@@ -64,6 +64,6 @@ export const MACHINE_DIMENSIONS: DimensionSpec[] = [
     start: [0.32, 1.42, -0.15],
     end: [0.74, 1.42, -0.15],
     labelPos: [0.53, 1.47, -0.15],
-    note: 'Houses FX5U PLC, MR-JET-20G Servo Amp, provisional MXF100 PAC, transmitters & 24V PSU.',
+    note: 'Houses FX5U PLC, ESP32 acquisition subsystem (HX711, MAX31865, EC interfaces), RS-485, relays, contactor & 24V SMPS.',
   },
 ];

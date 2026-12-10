@@ -6,6 +6,7 @@ import {
   SkipForward,
   CheckCircle2,
   FlaskConical,
+  Flame,
 } from 'lucide-react';
 import { PROCESS_STAGES } from '../data/processStages';
 import {
@@ -51,15 +52,16 @@ export const ProcessAnimation: React.FC<ProcessAnimationProps> = ({
   const recipeLocked = phase === 'active';
 
   const mixResult = calculateMixtureColor(
-    { color: recipe.colorA, volumeMl: recipe.volumeA },
-    { color: recipe.colorB, volumeMl: recipe.volumeB }
+    { color: recipe.colorA, volumeMl: telemetry.targetMassAG },
+    { color: recipe.colorB, volumeMl: telemetry.plannedTargetMassBG }
   );
 
   const isDefaultRecipe =
+    recipe.targetBatchMassG === DEFAULT_RECIPE.targetBatchMassG &&
+    recipe.ratioA === DEFAULT_RECIPE.ratioA &&
+    recipe.ratioB === DEFAULT_RECIPE.ratioB &&
     recipe.colorA === DEFAULT_RECIPE.colorA &&
-    recipe.colorB === DEFAULT_RECIPE.colorB &&
-    recipe.volumeA === DEFAULT_RECIPE.volumeA &&
-    recipe.volumeB === DEFAULT_RECIPE.volumeB;
+    recipe.colorB === DEFAULT_RECIPE.colorB;
 
   const startLabel = isComplete
     ? 'Run Next Cycle'
@@ -71,14 +73,14 @@ export const ProcessAnimation: React.FC<ProcessAnimationProps> = ({
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-          Operating Sequence
+          PLC Process Sequence
         </span>
         <span className="text-[10px] font-mono text-slate-500">
           {isIdle
-            ? 'IDLE (Ready)'
+            ? '1. IDLE (Ready)'
             : isComplete
             ? `Cycle #${telemetry.batchNumber} Complete`
-            : `Stage ${stageIndex + 1}/${PROCESS_STAGES.length}`}
+            : `${currentStage.code} (${stageIndex + 1}/${PROCESS_STAGES.length})`}
         </span>
       </div>
 
@@ -105,7 +107,7 @@ export const ProcessAnimation: React.FC<ProcessAnimationProps> = ({
         <button
           type="button"
           onClick={onNext}
-          title="Step to next operating stage"
+          title="Step to next PLC stage"
           className="flex items-center justify-center gap-1 py-1.5 px-2 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-medium transition-colors"
         >
           <SkipForward className="w-3.5 h-3.5" /> Next
@@ -126,31 +128,29 @@ export const ProcessAnimation: React.FC<ProcessAnimationProps> = ({
         {isIdle ? (
           <>
             <div className="flex items-center justify-between text-[11px] font-semibold text-slate-800 mb-1">
-              <span>IDLE — Ready for Batch #{telemetry.batchNumber}</span>
+              <span>1. IDLE — Tank Empty, Gate Safe</span>
               <span className="font-mono text-[10px] text-slate-400">0%</span>
             </div>
             <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden mb-1.5">
               <div className="h-full bg-slate-300 w-0" />
             </div>
             <p className="text-[10px] text-slate-600 leading-snug">
-              Mixing vessel empty, Tanks A &amp; B full, solenoid closed, and empty containers
-              staged on Infeed Conveyor. Press <strong>Start Sequence</strong> or{' '}
-              <strong>Next</strong> to run.
+              Common mixing tank empty ({telemetry.tareWeightG.toFixed(1)} g tare), KNO₃ &amp; MKP
+              tanks ready, conveyor stopped, and pneumatic stopper gate in safe block position.
             </p>
           </>
         ) : isComplete ? (
           <>
             <div className="flex items-center justify-between text-[11px] font-semibold text-emerald-800 mb-1">
-              <span>CYCLE COMPLETE — Batch #{telemetry.batchNumber} Delivered</span>
+              <span>CYCLE COMPLETE — {telemetry.batchIdLabel}</span>
               <span className="font-mono text-[10px] text-emerald-600">100%</span>
             </div>
             <div className="w-full h-1.5 rounded-full bg-emerald-100 overflow-hidden mb-1.5">
               <div className="h-full bg-emerald-600 w-full" />
             </div>
             <p className="text-[10px] text-slate-600 leading-snug">
-              Container filled with mixture <span className="font-mono">{mixResult.hex}</span> and
-              indexed onto the Collection Deck ({telemetry.completedContainers.length} completed).
-              Press <strong>Run Next Cycle</strong> or <strong>Reset</strong>.
+              Gated bottle filled &amp; conveyed to collection ({telemetry.completedContainers.length}{' '}
+              completed). Press <strong>Run Next Cycle</strong> or <strong>Reset</strong>.
             </p>
           </>
         ) : (
@@ -168,6 +168,17 @@ export const ProcessAnimation: React.FC<ProcessAnimationProps> = ({
               />
             </div>
             <p className="text-[10px] text-slate-600 leading-snug">{currentStage.description}</p>
+            {telemetry.isDosingSettling && (
+              <div className="mt-1.5 rounded bg-sky-50 border border-sky-200 px-2 py-1 text-[9px] font-semibold text-sky-900">
+                Dosing Paused · Fluid Settling ({telemetry.weightStabilityState}) via HX711 → ESP32
+              </div>
+            )}
+            {telemetry.weightStabilityState === 'VIBRATION-AFFECTED' && (
+              <div className="mt-1.5 rounded bg-amber-50 border border-amber-200 px-2 py-1 text-[9px] font-semibold text-amber-900">
+                Mixing Vibration Active — Live Load Cell Non-Authoritative (Locked Batch Mass:{' '}
+                {telemetry.capturedBatchMassG.toFixed(1)} g)
+              </div>
+            )}
             <p className="text-[10px] text-slate-500 mt-1 font-mono">
               {currentStage.sequenceSteps}
             </p>
@@ -175,7 +186,7 @@ export const ProcessAnimation: React.FC<ProcessAnimationProps> = ({
         )}
       </div>
 
-      {/* 7-Stage Stepper */}
+      {/* Stage Quick Stepper */}
       <div className="grid grid-cols-2 gap-1">
         {PROCESS_STAGES.map((st, idx) => {
           const done = isComplete || (!isIdle && idx < stageIndex);
@@ -196,19 +207,19 @@ export const ProcessAnimation: React.FC<ProcessAnimationProps> = ({
             >
               {done && <CheckCircle2 className="w-3 h-3 shrink-0" />}
               <span className="truncate">
-                {idx + 1}. {st.shortLabel}
+                {idx + 2}. {st.shortLabel}
               </span>
             </button>
           );
         })}
       </div>
 
-      {/* Compact Batch Recipe & Optical-Density Mixing Preview */}
+      {/* Gravimetric Mass-Ratio Recipe Configuration */}
       <div className="rounded-md border border-slate-200 bg-white p-2 space-y-2">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-600">
             <FlaskConical className="w-3 h-3 text-brand-red" />
-            <span>Batch Recipe &amp; Mixing</span>
+            <span>Mass Recipe (KNO₃ : MKP)</span>
           </div>
           {!isDefaultRecipe && !recipeLocked && (
             <button
@@ -216,67 +227,99 @@ export const ProcessAnimation: React.FC<ProcessAnimationProps> = ({
               onClick={() => onUpdateRecipe(DEFAULT_RECIPE)}
               className="text-[10px] font-semibold text-brand-red hover:underline"
             >
-              Default 1:1
+              Default 3:2 (500g)
             </button>
           )}
         </div>
 
         <div className="space-y-1.5 text-[10px]">
-          <div className="flex items-center justify-between gap-2">
-            <label className="flex items-center gap-1.5 font-medium text-slate-700 shrink-0">
-              <input
-                type="color"
-                aria-label="Ingredient A color"
-                disabled={recipeLocked}
-                value={recipe.colorA}
-                onChange={(e) => onUpdateRecipe({ colorA: e.target.value })}
-                className="w-4 h-4 rounded border border-slate-300 cursor-pointer disabled:opacity-50 p-0 bg-transparent"
-              />
-              <span>Ing. A</span>
-            </label>
+          <div className="flex items-center justify-between gap-1.5 min-w-0">
+            <span className="font-medium text-slate-700 shrink-0">Batch Mass</span>
             <input
               type="range"
-              aria-label="Ingredient A volume"
-              min={0}
-              max={800}
+              aria-label="Target batch mass grams"
+              min={200}
+              max={1000}
               step={50}
               disabled={recipeLocked}
-              value={recipe.volumeA}
-              onChange={(e) => onUpdateRecipe({ volumeA: Number(e.target.value) })}
-              className="flex-1 accent-blue-600 disabled:opacity-50"
+              value={recipe.targetBatchMassG}
+              onChange={(e) => onUpdateRecipe({ targetBatchMassG: Number(e.target.value) })}
+              className="flex-1 min-w-[40px] accent-slate-800 disabled:opacity-50"
             />
-            <span className="font-mono font-semibold text-slate-700 w-12 text-right">
-              {recipe.volumeA} mL
+            <span className="font-mono font-semibold text-slate-800 whitespace-nowrap shrink-0">
+              {recipe.targetBatchMassG} g
             </span>
           </div>
 
-          <div className="flex items-center justify-between gap-2">
-            <label className="flex items-center gap-1.5 font-medium text-slate-700 shrink-0">
+          <div className="flex items-center justify-between gap-1.5 min-w-0">
+            <label className="flex items-center gap-1 font-medium text-slate-700 shrink-0">
               <input
                 type="color"
-                aria-label="Ingredient B color"
+                aria-label="KNO3 visualization color"
                 disabled={recipeLocked}
-                value={recipe.colorB}
-                onChange={(e) => onUpdateRecipe({ colorB: e.target.value })}
-                className="w-4 h-4 rounded border border-slate-300 cursor-pointer disabled:opacity-50 p-0 bg-transparent"
+                value={recipe.colorA}
+                onChange={(e) => onUpdateRecipe({ colorA: e.target.value })}
+                className="w-3.5 h-3.5 rounded border border-slate-300 cursor-pointer disabled:opacity-50 p-0 bg-transparent"
               />
-              <span>Ing. B</span>
+              <span>KNO₃</span>
             </label>
             <input
               type="range"
-              aria-label="Ingredient B volume"
-              min={0}
-              max={800}
-              step={50}
+              aria-label="KNO3 ratio part"
+              min={1}
+              max={5}
+              step={1}
               disabled={recipeLocked}
-              value={recipe.volumeB}
-              onChange={(e) => onUpdateRecipe({ volumeB: Number(e.target.value) })}
-              className="flex-1 accent-yellow-500 disabled:opacity-50"
+              value={recipe.ratioA}
+              onChange={(e) => onUpdateRecipe({ ratioA: Number(e.target.value) })}
+              className="flex-1 min-w-[40px] accent-blue-600 disabled:opacity-50"
             />
-            <span className="font-mono font-semibold text-slate-700 w-12 text-right">
-              {recipe.volumeB} mL
+            <span className="font-mono font-semibold text-blue-700 whitespace-nowrap shrink-0">
+              {recipe.ratioA} ({telemetry.targetMassAG.toFixed(0)}g)
             </span>
           </div>
+
+          <div className="flex items-center justify-between gap-1.5 min-w-0">
+            <label className="flex items-center gap-1 font-medium text-slate-700 shrink-0">
+              <input
+                type="color"
+                aria-label="MKP visualization color"
+                disabled={recipeLocked}
+                value={recipe.colorB}
+                onChange={(e) => onUpdateRecipe({ colorB: e.target.value })}
+                className="w-3.5 h-3.5 rounded border border-slate-300 cursor-pointer disabled:opacity-50 p-0 bg-transparent"
+              />
+              <span>MKP</span>
+            </label>
+            <input
+              type="range"
+              aria-label="MKP ratio part"
+              min={0}
+              max={5}
+              step={1}
+              disabled={recipeLocked}
+              value={recipe.ratioB}
+              onChange={(e) => onUpdateRecipe({ ratioB: Number(e.target.value) })}
+              className="flex-1 min-w-[40px] accent-yellow-500 disabled:opacity-50"
+            />
+            <span className="font-mono font-semibold text-amber-700 whitespace-nowrap shrink-0">
+              {recipe.ratioB} ({telemetry.plannedTargetMassBG.toFixed(0)}g)
+            </span>
+          </div>
+
+          <label className="flex items-center justify-between pt-1 border-t border-slate-100 cursor-pointer">
+            <span className="inline-flex items-center gap-1 text-slate-700 font-medium">
+              <Flame className="w-3 h-3 text-orange-600" />
+              Optional Heating (Limit ≤ {recipe.tempHighLimitC}°C)
+            </span>
+            <input
+              type="checkbox"
+              disabled={recipeLocked}
+              checked={recipe.heatingEnabled}
+              onChange={(e) => onUpdateRecipe({ heatingEnabled: e.target.checked })}
+              className="rounded border-slate-300 text-brand-red focus:ring-brand-red"
+            />
+          </label>
         </div>
 
         <div className="flex items-center justify-between pt-1.5 border-t border-slate-100 text-[10px]">
@@ -284,20 +327,18 @@ export const ProcessAnimation: React.FC<ProcessAnimationProps> = ({
             <span
               className="w-4 h-4 rounded border border-slate-300 shrink-0 shadow-inner"
               style={{ backgroundColor: mixResult.hex }}
-              title={`Calculated mixture color ${mixResult.hex}`}
             />
-            <span className="font-semibold text-slate-800">Mixture</span>
+            <span className="font-semibold text-slate-800">
+              Ratio {recipe.ratioA}:{recipe.ratioB}
+            </span>
             <span className="font-mono text-slate-500">{mixResult.hex}</span>
           </div>
-          <span className="font-mono text-slate-600">
-            {Math.round(mixResult.ratioA * 100)}/{Math.round(mixResult.ratioB * 100)}% ·{' '}
-            {mixResult.totalVolumeMl} mL
-          </span>
+          <span className="text-[9px] text-slate-500">Visual colors only</span>
         </div>
 
         {recipeLocked && (
           <div className="text-[9px] text-amber-700 font-medium">
-            Recipe locked mid-cycle — Reset or finish cycle to edit proportions.
+            Recipe locked mid-cycle — Reset or finish cycle to edit mass ratio.
           </div>
         )}
       </div>

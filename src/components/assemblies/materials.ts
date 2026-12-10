@@ -72,6 +72,7 @@ export interface HmiDisplayData {
   lowerEc: number;
   mixtureColor: string;
   servoActive: boolean;
+  weightStabilityState?: string;
 }
 
 export function drawHmiScreenCanvas(
@@ -120,9 +121,12 @@ export function drawHmiScreenCanvas(
       y: 56,
       w: 150,
       h: 72,
-      title: 'VESSEL LOAD CELL',
+      title:
+        data?.weightStabilityState === 'VIBRATION-AFFECTED'
+          ? 'HX711 (VIB NOISE)'
+          : 'VESSEL LOAD CELL',
       val: `${vesselG.toFixed(1)} g`,
-      col: '#38BDF8',
+      col: data?.weightStabilityState === 'VIBRATION-AFFECTED' ? '#FBBF24' : '#38BDF8',
     },
     {
       x: 180,
@@ -166,19 +170,19 @@ export function drawHmiScreenCanvas(
   ctx.fillText('AUTOMATED BATCH & FILLING SEQUENCE', 26, 162);
 
   const steps = [
-    '1. DOSING A + B (INDEPENDENT)',
-    '2. 24V MIXING + DUAL EC / PT100',
-    '3. FINAL MIXTURE + SERVO NEST',
-    '4. SOLENOID FILL + OUTFEED BELT',
+    '1. FILL A: KNO3 (HX711/ESP32)',
+    '2. FILL B: MKP (RATIO TARGET B)',
+    '3. MIX + HEAT (EC UP/LOW + PT100)',
+    '4. PNEUMATIC GATE + NOZZLE FILL',
   ];
   const groupIdx =
     activeIdx < 0
       ? -1
-      : activeIdx <= 1
+      : activeIdx === 0
       ? 0
-      : activeIdx === 2
+      : activeIdx === 1
       ? 1
-      : activeIdx <= 4
+      : activeIdx === 2
       ? 2
       : 3;
 
@@ -202,7 +206,7 @@ export function drawHmiScreenCanvas(
   ctx.strokeRect(348, 196, 148, 46);
   ctx.fillStyle = '#94A3B8';
   ctx.font = 'bold 10px sans-serif';
-  ctx.fillText('FILLING LOAD CELL', 358, 214);
+  ctx.fillText('MKP DOSED (CALC)', 358, 214);
   ctx.fillStyle = '#F8FAFC';
   ctx.font = 'bold 14px monospace';
   ctx.fillText(`${fillG.toFixed(1)} g`, 358, 234);

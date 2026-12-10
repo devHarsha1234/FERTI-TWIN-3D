@@ -472,23 +472,39 @@ export const DosingAssembly: React.FC<DosingAssemblyProps> = ({ interaction, tel
         />
       </ComponentModel>
 
-      {/* 12. PIPE FITTINGS, TANK OUTLETS & INLINE CHECK VALVES */}
-      <ComponentModel id="pipe-fittings" explodeOffset={[-0.08, 0.06, 0]} interaction={interaction}>
+      {/* 11. DOSING VALVES & CHECK VALVES (Lines A & B) */}
+      <ComponentModel id="dosing-valves" explodeOffset={[-0.08, 0.06, 0]} interaction={interaction}>
         {[-0.52, -0.30].map((tx, idx) => (
           <mesh key={`tb-${idx}`} position={[tx, 1.032, -0.14]} castShadow>
             <cylinderGeometry args={[0.015, 0.015, 0.018, 6]} />
             <meshStandardMaterial color="#cbd5e1" metalness={0.88} roughness={0.25} />
           </mesh>
         ))}
-        {[-0.455, -0.235].map((cx, idx) => (
-          <group key={`cv-${idx}`} position={[cx, 0.725, -0.088]}>
+        {[
+          { x: -0.455, active: telemetry.dosingValveAOpen },
+          { x: -0.235, active: telemetry.dosingValveBOpen },
+        ].map(({ x, active }, idx) => (
+          <group key={`cv-${idx}`} position={[x, 0.725, -0.088]}>
             <mesh userData={{ isHitBox: true }}>
-              <boxGeometry args={[0.05, 0.04, 0.04]} />
+              <boxGeometry args={[0.055, 0.055, 0.05]} />
               <meshBasicMaterial transparent opacity={0} depthWrite={false} />
             </mesh>
             <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
-              <cylinderGeometry args={[0.011, 0.011, 0.036, 6]} />
+              <cylinderGeometry args={[0.011, 0.011, 0.036, 8]} />
               <meshStandardMaterial color="#cbd5e1" metalness={0.88} roughness={0.28} />
+            </mesh>
+            {/* Compact solenoid dosing cutoff actuator cap */}
+            <mesh position={[0, 0.018, 0]} castShadow>
+              <boxGeometry args={[0.022, 0.02, 0.022]} />
+              <meshStandardMaterial color="#1e293b" roughness={0.45} />
+            </mesh>
+            <mesh position={[0, 0.03, 0]}>
+              <sphereGeometry args={[0.004, 10, 10]} />
+              <meshStandardMaterial
+                color={active ? '#22c55e' : '#ef4444'}
+                emissive={active ? '#22c55e' : '#000000'}
+                emissiveIntensity={active ? 1.2 : 0}
+              />
             </mesh>
           </group>
         ))}

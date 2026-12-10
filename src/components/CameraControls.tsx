@@ -20,11 +20,11 @@ const PRESET_VIEWS: Record<
   dosing: { pos: [-0.30, 1.04, 0.90], target: [-0.38, 0.92, -0.14] },
   // View 3 — Mixing Vessel (24V Geared Motor, Shaft, Impeller, Load Cell, PT100, EC Probes)
   mixing: { pos: [0.54, 0.94, 1.04], target: [0.02, 0.85, -0.14] },
-  // View 4 — Discharge & Filling (NC Solenoid, Pipe, Nozzle, Container & Filling Load Cell)
+  // View 4 — Discharge & Nozzle Gating (Filling Valve, Nozzle, Gate & Bottle)
   filling: { pos: [0.34, 0.48, 0.74], target: [0.02, 0.30, 0.14] },
-  // View 5 — Conveyor & Servo Positioning (Infeed, Servo Mechanism, Stationary Nest, Outfeed & Collection)
+  // View 5 — Conveyor & Pneumatic Gate (Fixed-Speed Belt, Geared Motor, FRL, 5/2 Valve & Stopper)
   conveyor: { pos: [0.10, 0.86, 1.66], target: [0.08, 0.25, 0.24] },
-  // View 6 — Electrical Control Panel (PLC, HMI, PAC, Servo Amplifier & Protective Devices)
+  // View 6 — Electrical Control Panel (FX5U PLC, ESP32 Node, HX711, EC 1&2, MAX31865, HMI, Relays & Contactor)
   panel: { pos: [0.48, 0.88, 1.10], target: [0.53, 0.84, -0.20] },
   // Standard Orthographic-Style Views
   front: { pos: [0.02, 0.72, 2.45], target: [0.02, 0.65, 0.0] },

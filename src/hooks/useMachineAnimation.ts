@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   advanceSimulation,
+  AnomalyScenarioId,
   BatchRecipe,
   computeTelemetrySnapshot,
   createInitialSimulationState,
@@ -14,7 +15,12 @@ import {
 } from '../utils/simulationEngine';
 import { normalizeHexColor } from '../utils/liquidColorMixing';
 
-export type { TelemetrySnapshot, BatchRecipe, CompletedContainerRecord } from '../utils/simulationEngine';
+export type {
+  TelemetrySnapshot,
+  BatchRecipe,
+  CompletedContainerRecord,
+  AnomalyScenarioId,
+} from '../utils/simulationEngine';
 
 export function useMachineAnimation() {
   const [simState, setSimState] = useState<SimulationState>(() =>
@@ -60,35 +66,54 @@ export function useMachineAnimation() {
 
   const updateRecipe = useCallback((partial: Partial<BatchRecipe>) => {
     setSimState((prev) => {
-      // Allow recipe edits cleanly when IDLE or CYCLE COMPLETE
       if (prev.phase === 'active') return prev;
       const nextRecipe: BatchRecipe = {
+        ...prev.recipe,
         colorA:
           partial.colorA !== undefined
             ? normalizeHexColor(partial.colorA)
             : prev.recipe.colorA,
-        volumeA:
-          partial.volumeA !== undefined
-            ? Math.max(0, Math.min(800, partial.volumeA))
-            : prev.recipe.volumeA,
         colorB:
           partial.colorB !== undefined
             ? normalizeHexColor(partial.colorB)
             : prev.recipe.colorB,
-        volumeB:
-          partial.volumeB !== undefined
-            ? Math.max(0, Math.min(800, partial.volumeB))
-            : prev.recipe.volumeB,
+        targetBatchMassG:
+          partial.targetBatchMassG !== undefined
+            ? Math.max(100, Math.min(1200, partial.targetBatchMassG))
+            : prev.recipe.targetBatchMassG,
+        ratioA:
+          partial.ratioA !== undefined
+            ? Math.max(0, Math.min(5, partial.ratioA))
+            : prev.recipe.ratioA,
+        ratioB:
+          partial.ratioB !== undefined
+            ? Math.max(0, Math.min(5, partial.ratioB))
+            : prev.recipe.ratioB,
+        heatingEnabled:
+          partial.heatingEnabled !== undefined
+            ? partial.heatingEnabled
+            : prev.recipe.heatingEnabled,
+        tempLowLimitC:
+          partial.tempLowLimitC !== undefined
+            ? partial.tempLowLimitC
+            : prev.recipe.tempLowLimitC,
+        tempHighLimitC:
+          partial.tempHighLimitC !== undefined
+            ? partial.tempHighLimitC
+            : prev.recipe.tempHighLimitC,
       };
-      // Prevent both volumes being simultaneously zero
-      if (nextRecipe.volumeA + nextRecipe.volumeB <= 0) {
+      if (nextRecipe.ratioA + nextRecipe.ratioB <= 0) {
         return prev;
       }
-      return {
-        ...prev,
-        recipe: nextRecipe,
-      };
+      return { ...prev, recipe: nextRecipe };
     });
+  }, []);
+
+  const setAnomalyScenario = useCallback((scenario: AnomalyScenarioId) => {
+    setSimState((prev) => ({
+      ...prev,
+      anomalyScenario: scenario,
+    }));
   }, []);
 
   const telemetry: TelemetrySnapshot = useMemo(
@@ -102,6 +127,7 @@ export function useMachineAnimation() {
     stageIndex: simState.stageIndex,
     stageProgress: simState.stageProgress,
     recipe: simState.recipe,
+    anomalyScenario: simState.anomalyScenario,
     telemetry,
     startDemo,
     pauseDemo,
@@ -109,5 +135,6 @@ export function useMachineAnimation() {
     nextStage,
     jumpToStage,
     updateRecipe,
+    setAnomalyScenario,
   };
 }

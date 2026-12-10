@@ -1,15 +1,14 @@
 export type ProcessStageId =
-  | 'dosing-a'
-  | 'dosing-b'
-  | 'mixing'
-  | 'final-mixture'
-  | 'container-positioning'
-  | 'discharge-filling'
-  | 'outfeed-transport';
+  | 'fill-a'
+  | 'fill-b'
+  | 'mix-heat'
+  | 'discharge'
+  | 'convey';
 
 export interface ProcessStageSpec {
   id: ProcessStageId;
   index: number;
+  code: 'FILL A' | 'FILL B' | 'MIX + HEAT' | 'DISCHARGE' | 'CONVEY';
   title: string;
   shortLabel: string;
   durationSec: number;
@@ -20,131 +19,126 @@ export interface ProcessStageSpec {
 
 export const PROCESS_STAGES: ProcessStageSpec[] = [
   {
-    id: 'dosing-a',
+    id: 'fill-a',
     index: 0,
-    title: '1–2. Ingredient A Dosing & Weighing',
-    shortLabel: 'Dosing A',
-    durationSec: 4.2,
+    code: 'FILL A',
+    title: '2. FILL A — KNO₃ Dosing, Pause & Stable Weight Capture',
+    shortLabel: 'FILL A',
+    durationSec: 4.6,
     description:
-      'Dosing Pump A transfers Ingredient A from Tank A through Line A into the mixing vessel while the vessel load cell tracks the added mass.',
-    sequenceSteps: 'Tank A → Dosing Pump A → Vessel Load Cell cutoff',
+      'FX5U PLC commands Pump A & Valve A to dose KNO₃ (Liquid A) into the mixing tank. Matched load cells → Junction Box → HX711 ADC → ESP32 (Modbus Slave) report filtered mass to FX5U (Master), then pause for settling & stable weight capture before computing Target B.',
+    sequenceSteps: 'Tank A → Pump A → Load Cells → HX711 → ESP32 → RS-485 → FX5U (Settle & Capture A)',
     activeComponents: [
       'tank-a',
       'tank-a-level-sensor',
       'pump-a',
+      'dosing-valves',
       'tubing-a',
-      'vessel-load-cell',
       'mixing-vessel',
+      'load-cells',
+      'load-cell-junction-box',
+      'hx711-adc',
+      'esp32-sensor-node',
+      'rs485-interface',
+      'mitsubishi-plc',
     ],
   },
   {
-    id: 'dosing-b',
+    id: 'fill-b',
     index: 1,
-    title: '3–4. Ingredient B Dosing & Layering',
-    shortLabel: 'Dosing B',
-    durationSec: 4.2,
+    code: 'FILL B',
+    title: '3. FILL B — MKP Ratio Dosing, Settling & Capture',
+    shortLabel: 'FILL B',
+    durationSec: 4.6,
     description:
-      'Dosing Pump B transfers Ingredient B through its independent inlet line into the vessel holding Ingredient A without replacing or overwriting it.',
-    sequenceSteps: 'Tank B → Dosing Pump B → Vessel Load Cell verification',
+      'Using captured stable KNO₃ mass and configured ratio (e.g. 3:2), FX5U computes required MKP mass and runs Pump B. Upon cutoff, dosing pauses for fluid settling while ESP32 verifies stability and captures authoritative total batch weight.',
+    sequenceSteps: 'FX5U Target B = Stable A × (B/A) → Pump B → HX711/ESP32 Settle & Capture Batch Mass',
     activeComponents: [
       'tank-b',
       'tank-b-level-sensor',
       'pump-b',
+      'dosing-valves',
       'tubing-b',
-      'vessel-load-cell',
       'mixing-vessel',
+      'load-cells',
+      'load-cell-junction-box',
+      'hx711-adc',
+      'esp32-sensor-node',
+      'rs485-interface',
+      'mitsubishi-plc',
     ],
   },
   {
-    id: 'mixing',
+    id: 'mix-heat',
     index: 2,
-    title: '5–6. Mixing, Agitation & Smooth Blending',
-    shortLabel: 'Mixing',
-    durationSec: 5.2,
+    code: 'MIX + HEAT',
+    title: '4. MIX + HEAT — Agitation & ESP32 Analytical Monitoring',
+    shortLabel: 'MIX + HEAT',
+    durationSec: 5.5,
     description:
-      'The 24V DC geared mixer motor rotates the shaft and impeller, agitating both ingredients while smoothly transitioning from separated layers to the calculated mixture color.',
-    sequenceSteps: '24V Geared Mixer + PWM + RPM Sensor + PT100 + Dual EC',
+      'FX5U starts agitator motor (and optional heater within thermal limits). Two independent EC interface circuits and MAX31865 PT100 interface feed ESP32 → RS-485 → FX5U. Live load-cell readings are flagged vibration-affected while prior captured mass remains authoritative.',
+    sequenceSteps: 'Agitator + Heater → EC Circuits (1 & 2) + MAX31865 → ESP32 → RS-485 → FX5U',
     activeComponents: [
       'mixer-motor',
-      'pwm-controller',
       'mixer-coupling',
-      'rpm-sensor',
       'mixer-shaft',
       'impeller',
+      'rpm-sensor',
+      'heater-element',
       'temp-sensor',
+      'max31865-rtd',
       'conductivity-probe-1',
       'conductivity-probe-2',
+      'ec-interface-1',
+      'ec-interface-2',
+      'esp32-sensor-node',
+      'rs485-interface',
       'mixing-vessel',
     ],
   },
   {
-    id: 'final-mixture',
+    id: 'discharge',
     index: 3,
-    title: '7. Final Homogeneous Mixture Ready',
-    shortLabel: 'Final Mixture',
-    durationSec: 2.2,
+    code: 'DISCHARGE',
+    title: '5. DISCHARGE — Homogeneous Batch Ready & Valve Staging',
+    shortLabel: 'DISCHARGE',
+    durationSec: 2.6,
     description:
-      'Agitation completes with a uniform mixed batch at the target weight and stabilized upper/lower conductivity readings, ready for container filling.',
-    sequenceSteps: 'Homogeneous Batch Color Verified → Dual EC Equilibrated',
+      'Mixing endpoint criteria are satisfied and agitation stops. The discharge route stages at the nozzle while FX5U waits for photoelectric container confirmation and pneumatic gate lock before opening the filling valve.',
+    sequenceSteps: 'Uniform Mixture Ready → Discharge Line → Filling-Station Interlock Check',
     activeComponents: [
       'mixing-vessel',
-      'vessel-load-cell',
-      'temp-sensor',
-      'conductivity-probe-1',
-      'conductivity-probe-2',
-    ],
-  },
-  {
-    id: 'container-positioning',
-    index: 4,
-    title: '8. Container Positioning (Infeed & Servo)',
-    shortLabel: 'Positioning',
-    durationSec: 3.5,
-    description:
-      'An empty container travels along the Infeed Conveyor past the presence sensor, and the Mitsubishi HG-KNS-23 servo mechanism seats it onto the stationary isolated weighing nest.',
-    sequenceSteps: 'Infeed Belt → Presence Sensor → Servo Nesting → Fill Sensor',
-    activeComponents: [
-      'infeed-conveyor',
-      'container-presence-sensor',
-      'servo-motor',
-      'servo-positioning',
-      'mitsubishi-servo-amp',
-      'filling-station-sensor',
-      'filling-load-cell',
-    ],
-  },
-  {
-    id: 'discharge-filling',
-    index: 5,
-    title: '9–10. Solenoid Discharge & Container Filling',
-    shortLabel: 'Discharge & Fill',
-    durationSec: 4.8,
-    description:
-      'With the container confirmed stationary on the isolated nest, the 24V NC solenoid valve opens and discharges the final mixture by gravity through the nozzle while the filling load cell measures fill weight.',
-    sequenceSteps: 'NC Solenoid Open → Discharge Pipe & Nozzle → Container Fill',
-    activeComponents: [
       'discharge-pipe',
       'discharge-valve',
       'filling-nozzle',
-      'filling-station-sensor',
-      'filling-load-cell',
-      'containers',
+      'photoelectric-sensor',
     ],
   },
   {
-    id: 'outfeed-transport',
-    index: 6,
-    title: '11–12. Outfeed Conveyor Movement',
-    shortLabel: 'Outfeed',
-    durationSec: 4.0,
+    id: 'convey',
+    index: 4,
+    code: 'CONVEY',
+    title: '6. CONVEY — Pneumatic Gate Positioning, Filling & Outfeed',
+    shortLabel: 'CONVEY',
+    durationSec: 7.5,
     description:
-      'The solenoid closes, the servo carriage indexes the filled container off the weighing nest, and the Outfeed Conveyor transports it past the outfeed sensor to the collection deck.',
-    sequenceSteps: 'Servo Release → Outfeed Belt → Outfeed Sensor → Collection',
+      'Fixed-speed geared motor + contactor advance container until photoelectric detection; 5/2 valve extends pneumatic stopper gate (reed-confirmed); filling valve fills bottle (FILLING METHOD UNDER VALIDATION), gate retracts and conveyor transports bottle to collection.',
+    sequenceSteps: 'Contactor → Conveyor → PE Sensor → 5/2 Valve + Gate → Fill → Reed Release → Outfeed',
     activeComponents: [
-      'servo-motor',
-      'servo-positioning',
-      'outfeed-conveyor',
-      'outfeed-sensor',
+      'conveyor-motor',
+      'motor-contactor',
+      'overload-protection',
+      'interposing-relays',
+      'conveyor-belt',
+      'photoelectric-sensor',
+      'frl-unit',
+      'solenoid-valve-5-2',
+      'flow-control-valves',
+      'pneumatic-cylinder',
+      'cylinder-position-sensors',
+      'stopper-gate',
+      'discharge-valve',
+      'filling-nozzle',
       'containers',
     ],
   },

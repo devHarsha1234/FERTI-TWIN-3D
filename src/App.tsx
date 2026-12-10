@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Play,
   Pause,
@@ -12,6 +12,9 @@ import {
   EyeOff,
   Box,
   Crosshair,
+  Activity,
+  Cable,
+  BookOpen,
 } from 'lucide-react';
 import { useComponentInteraction } from './hooks/useComponentInteraction';
 import { useMachineAnimation } from './hooks/useMachineAnimation';
@@ -22,11 +25,22 @@ import { ViewSelector } from './components/ViewSelector';
 import { LayerVisibility } from './components/LayerVisibility';
 import { ProcessAnimation } from './components/ProcessAnimation';
 import { DigitalTwinOverlay } from './components/DigitalTwinOverlay';
+import { WiringLegendPanel } from './components/WiringLegendPanel';
 import { PRELIMINARY_DIMENSIONS_NOTICE } from './data/machineDimensions';
+
+type RightPanelTab = 'inspector' | 'digital-twin' | 'wiring';
 
 export function App() {
   const interaction = useComponentInteraction();
   const animation = useMachineAnimation();
+  const [rightTab, setRightTab] = useState<RightPanelTab>('inspector');
+
+  // Automatically reveal component dossier whenever a user selects a component in 3D or search
+  useEffect(() => {
+    if (interaction.selectedId) {
+      setRightTab('inspector');
+    }
+  }, [interaction.selectedId]);
 
   const sceneInteractionProps = {
     selectedId: interaction.selectedId,
@@ -78,12 +92,12 @@ export function App() {
                 FERTI-TWIN <span className="text-brand-red">3D</span>
               </span>
               <span className="hidden sm:inline-block px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-mono text-slate-600">
-                BATCH-MIXING &amp; CONTAINER-FILLING DEMONSTRATOR
+                AUTOMATIONX 2027 · GRAVIMETRIC DIGITAL TWIN
               </span>
             </div>
             <p className="text-[11px] text-slate-500 truncate hidden md:block">
-              Ingredient Dosing · Agitation &amp; Measurement · Solenoid Discharge · Servo
-              Container Positioning &amp; Conveyor Line
+              KNO₃ + MKP Gravimetric Dosing · Dual EC + PT100 · FX5U PLC · Fixed-Speed Conveyor &amp;
+              Pneumatic Stopper Gate
             </p>
           </div>
         </div>
@@ -102,7 +116,7 @@ export function App() {
               [
                 ['assembled', 'Assembled'],
                 ['exploded', 'Exploded'],
-                ['transparent-vessel', 'Transparent Vessel'],
+                ['transparent-vessel', 'Transparent'],
                 ['panel-interior', 'Panel Interior'],
                 ['sensor-placement', 'Sensors'],
               ] as const
@@ -162,7 +176,7 @@ export function App() {
       {/* MAIN WORKSPACE */}
       <div className="flex-1 flex min-h-0 overflow-hidden">
         {/* LEFT RAIL */}
-        <aside className="w-64 lg:w-72 xl:w-80 shrink-0 bg-slate-50 border-r border-slate-200 flex flex-col h-full overflow-y-auto p-3 space-y-4">
+        <aside className="w-64 lg:w-72 xl:w-80 shrink-0 bg-slate-50 border-r border-slate-200 flex flex-col h-full overflow-y-auto overflow-x-hidden p-3 space-y-4">
           <ViewSelector
             viewMode={interaction.viewMode}
             activePreset={interaction.activePreset}
@@ -211,7 +225,12 @@ export function App() {
           </div>
 
           <div className="border-t border-slate-200 pt-3">
-            <DigitalTwinOverlay telemetry={animation.telemetry} />
+            <DigitalTwinOverlay
+              telemetry={animation.telemetry}
+              anomalyScenario={animation.anomalyScenario}
+              onChangeScenario={animation.setAnomalyScenario}
+              compact
+            />
           </div>
         </aside>
 
@@ -353,21 +372,79 @@ export function App() {
           </div>
         </main>
 
-        {/* RIGHT PANEL */}
-        <ComponentInfoPanel
-          selectedComponent={interaction.selectedComponent}
-          searchQuery={interaction.searchQuery}
-          onSearchChange={interaction.setSearchQuery}
-          searchResults={interaction.searchResults}
-          onSelectComponent={interaction.handleSelect}
-          onFocusComponent={interaction.focusComponent}
-          inspectionVisibility={interaction.inspectionVisibility}
-          onChangeInspectionVisibility={interaction.setInspectionVisibility}
-          onRestoreAll={interaction.restoreAllVisibility}
-          onReturnToFullMachine={interaction.returnToFullMachine}
-          showConnections={interaction.showConnections}
-          onToggleConnections={() => interaction.setShowConnections((c) => !c)}
-        />
+        {/* RIGHT RAIL WITH TABBED WORKBENCH (INSPECTOR | DIGITAL TWIN | WIRING LEGEND) */}
+        <aside className="w-72 lg:w-80 xl:w-96 shrink-0 bg-white border-l border-slate-200 flex flex-col h-full overflow-hidden">
+          <div className="grid grid-cols-3 border-b border-slate-200 bg-slate-100 p-1 gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => setRightTab('inspector')}
+              className={`flex items-center justify-center gap-1 py-1.5 rounded text-[11px] font-semibold transition-colors ${
+                rightTab === 'inspector'
+                  ? 'bg-white text-slate-900 shadow-sm border border-slate-200'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <BookOpen className="w-3.5 h-3.5 text-brand-red" />
+              <span>Inspector</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setRightTab('digital-twin')}
+              className={`flex items-center justify-center gap-1 py-1.5 rounded text-[11px] font-semibold transition-colors ${
+                rightTab === 'digital-twin'
+                  ? 'bg-white text-slate-900 shadow-sm border border-slate-200'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Activity className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Digital Twin</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setRightTab('wiring')}
+              className={`flex items-center justify-center gap-1 py-1.5 rounded text-[11px] font-semibold transition-colors ${
+                rightTab === 'wiring'
+                  ? 'bg-white text-slate-900 shadow-sm border border-slate-200'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Cable className="w-3.5 h-3.5 text-sky-600" />
+              <span>Wiring</span>
+            </button>
+          </div>
+
+          {rightTab === 'inspector' && (
+            <ComponentInfoPanel
+              selectedComponent={interaction.selectedComponent}
+              searchQuery={interaction.searchQuery}
+              onSearchChange={interaction.setSearchQuery}
+              searchResults={interaction.searchResults}
+              onSelectComponent={interaction.handleSelect}
+              onFocusComponent={interaction.focusComponent}
+              inspectionVisibility={interaction.inspectionVisibility}
+              onChangeInspectionVisibility={interaction.setInspectionVisibility}
+              onRestoreAll={interaction.restoreAllVisibility}
+              onReturnToFullMachine={interaction.returnToFullMachine}
+              showConnections={interaction.showConnections}
+              onToggleConnections={() => interaction.setShowConnections((c) => !c)}
+            />
+          )}
+
+          {rightTab === 'digital-twin' && (
+            <DigitalTwinOverlay
+              telemetry={animation.telemetry}
+              anomalyScenario={animation.anomalyScenario}
+              onChangeScenario={animation.setAnomalyScenario}
+            />
+          )}
+
+          {rightTab === 'wiring' && (
+            <WiringLegendPanel
+              showConnections={interaction.showConnections}
+              onToggleConnections={() => interaction.setShowConnections((c) => !c)}
+            />
+          )}
+        </aside>
       </div>
 
       <ComponentTooltip component={interaction.hoveredComponent} pos={interaction.hoverPos} />

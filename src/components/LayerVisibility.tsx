@@ -16,7 +16,7 @@ const ORDERED_CATEGORIES: ComponentCategory[] = [
   'mechanical',
   'fluid',
   'sensors',
-  'conveyor-servo',
+  'conveyor-pneumatics',
   'electrical',
   'safety',
 ];
@@ -31,7 +31,7 @@ export const LayerVisibility: React.FC<LayerVisibilityProps> = ({
       mechanical: 0,
       fluid: 0,
       sensors: 0,
-      'conveyor-servo': 0,
+      'conveyor-pneumatics': 0,
       electrical: 0,
       safety: 0,
     };

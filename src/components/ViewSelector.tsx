@@ -38,10 +38,10 @@ interface ViewSelectorProps {
 
 const PRESENTATION_VIEWS: { id: CameraPreset; label: string }[] = [
   { id: 'iso', label: '1. Full Machine' },
-  { id: 'dosing', label: '2. Dosing' },
-  { id: 'mixing', label: '3. Mixing Vessel' },
-  { id: 'filling', label: '4. Discharge' },
-  { id: 'conveyor', label: '5. Conveyor' },
+  { id: 'dosing', label: '2. KNO₃ / MKP' },
+  { id: 'mixing', label: '3. Mixing & Probes' },
+  { id: 'filling', label: '4. Nozzle & Gate' },
+  { id: 'conveyor', label: '5. Conveyor & Air' },
   { id: 'panel', label: '6. Control Panel' },
 ];
 

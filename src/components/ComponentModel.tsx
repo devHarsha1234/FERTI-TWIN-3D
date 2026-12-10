@@ -43,23 +43,31 @@ const VESSEL_INTERIOR_IDS = new Set([
 
 const CABINET_INTERIOR_IDS = new Set([
   'mitsubishi-plc',
-  'mitsubishi-pac',
-  'mitsubishi-servo-amp',
-  'pwm-controller',
-  'psu-24v',
-  'vessel-load-cell-transmitter',
-  'filling-load-cell-transmitter',
-  'rtd-ec-transmitters',
-  'plc-analog-interface',
-  'protective-devices',
+  'esp32-sensor-node',
+  'hx711-adc',
+  'ec-interface-1',
+  'ec-interface-2',
+  'max31865-rtd',
+  'interposing-relays',
+  'motor-contactor',
+  'overload-protection',
+  'smps-24v',
+  'mcbs-fuses',
   'terminal-blocks',
+  'rs485-interface',
+  'ethernet-comms',
 ]);
 
-const CONNECTION_COLORS: Record<'mount' | 'fluid' | 'signal' | 'power', string> = {
-  mount: '#475569',
-  fluid: '#0284c7',
-  signal: '#16a34a',
-  power: '#C8102E',
+const CONNECTION_COLORS: Record<
+  'mount' | 'fluid' | 'signal' | 'power' | 'pneumatic' | 'comms',
+  string
+> = {
+  mount: '#64748B',
+  fluid: '#0284C7',
+  signal: '#16A34A',
+  power: '#DC2626',
+  pneumatic: '#EAB308',
+  comms: '#9333EA',
 };
 
 export const ComponentModel: React.FC<ComponentModelProps> = ({
@@ -100,11 +108,16 @@ export const ComponentModel: React.FC<ComponentModelProps> = ({
       if (CABINET_INTERIOR_IDS.has(sel)) {
         return !CABINET_INTERIOR_IDS.has(id);
       }
-      if (sel === 'vessel-load-cell') {
-        return id !== 'mixing-vessel';
+      if (sel === 'load-cells') {
+        return id !== 'mixing-vessel' && id !== 'load-cell-junction-box';
       }
-      if (sel === 'filling-load-cell') {
-        return id !== 'containers' && id !== 'servo-positioning';
+      if (sel === 'stopper-gate' || sel === 'pneumatic-cylinder') {
+        return (
+          id !== 'containers' &&
+          id !== 'conveyor-belt' &&
+          id !== 'cylinder-position-sensors' &&
+          id !== 'flow-control-valves'
+        );
       }
       if (sel === 'rpm-sensor') {
         return id !== 'mixer-shaft' && id !== 'mixer-coupling' && id !== 'mixer-motor';

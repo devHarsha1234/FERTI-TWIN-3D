@@ -97,48 +97,129 @@ export const MixingAssembly: React.FC<MixingAssemblyProps> = ({ interaction, tel
 
   return (
     <group>
-      {/* 20. VESSEL LOAD CELL / WEIGHING PLATFORM (Beneath vessel, above vessel bridge) */}
+      {/* 15. MIXING TANK LOAD CELLS (4-Point Strain-Gauge Support + Overload Stops + Vibration Pads) */}
       <ComponentModel
-        id="vessel-load-cell"
+        id="load-cells"
         explodeOffset={[0, -0.05, 0]}
         interaction={interaction}
       >
         <group position={[vx, 0.446, vz]}>
           <mesh position={[0, 0.038, 0]} userData={{ isHitBox: true }}>
-            <boxGeometry args={[0.26, 0.065, 0.26]} />
+            <boxGeometry args={[0.26, 0.072, 0.26]} />
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />
           </mesh>
+          {/* Rigid lower load-distribution frame bolted above vessel bridge */}
           <mesh position={[0, 0.008, 0]} castShadow receiveShadow>
             <boxGeometry args={[0.24, 0.016, 0.24]} />
             <meshStandardMaterial color="#475569" roughness={0.45} metalness={0.78} />
           </mesh>
-          <mesh position={[0, 0.036, 0]} castShadow>
-            <boxGeometry args={[0.078, 0.036, 0.13]} />
-            <meshStandardMaterial color="#cbd5e1" roughness={0.26} metalness={0.86} />
-          </mesh>
-          <mesh position={[0.04, 0.036, 0]}>
-            <boxGeometry args={[0.004, 0.022, 0.056]} />
-            <meshStandardMaterial color="#C8102E" roughness={0.45} />
-          </mesh>
+          {/* 4 Individual Corner Strain-Gauge Load Cells + Elastomer Vibration Isolators */}
           {[
-            [-0.085, -0.085],
-            [0.085, -0.085],
-            [-0.085, 0.085],
-            [0.085, 0.085],
-          ].map(([ox, oz], i) => (
-            <mesh key={i} position={[ox, 0.035, oz]} castShadow>
-              <cylinderGeometry args={[0.006, 0.006, 0.032, 10]} />
-              <meshStandardMaterial color="#334155" metalness={0.8} roughness={0.4} />
-            </mesh>
+            [-0.088, -0.088],
+            [0.088, -0.088],
+            [-0.088, 0.088],
+            [0.088, 0.088],
+          ].map(([lx, lz], i) => (
+            <group key={`lc-${i}`} position={[lx, 0.036, lz]}>
+              {/* Elastomer vibration isolation pad */}
+              <mesh position={[0, -0.015, 0]}>
+                <boxGeometry args={[0.036, 0.008, 0.036]} />
+                <meshStandardMaterial color="#1e293b" roughness={0.85} />
+              </mesh>
+              {/* Machined aluminum shear-beam load-cell block */}
+              <mesh castShadow>
+                <boxGeometry args={[0.034, 0.028, 0.044]} />
+                <meshStandardMaterial color="#cbd5e1" roughness={0.25} metalness={0.86} />
+              </mesh>
+              {/* Strain-gauge sealing potting badge */}
+              <mesh position={[lx > 0 ? 0.018 : -0.018, 0, 0]}>
+                <boxGeometry args={[0.003, 0.016, 0.022]} />
+                <meshStandardMaterial color="#9333ea" roughness={0.4} />
+              </mesh>
+            </group>
           ))}
+          {/* Center mechanical overload protection stop column */}
+          <mesh position={[0, 0.034, 0]} castShadow>
+            <cylinderGeometry args={[0.012, 0.012, 0.034, 14]} />
+            <meshStandardMaterial color="#C8102E" metalness={0.7} roughness={0.35} />
+          </mesh>
+          {/* Upper stainless tank weighing ring supporting mixing vessel */}
           <mesh position={[0, 0.064, 0]} castShadow receiveShadow>
-            <boxGeometry args={[0.22, 0.016, 0.22]} />
+            <boxGeometry args={[0.23, 0.016, 0.23]} />
             <meshStandardMaterial
               color="#e2e8f0"
               roughness={0.25}
               metalness={0.88}
               roughnessMap={brushedTex}
             />
+          </mesh>
+        </group>
+      </ComponentModel>
+
+      {/* 16. LOAD-CELL SUMMING JUNCTION BOX (Mounted beside weighing bridge) */}
+      <ComponentModel
+        id="load-cell-junction-box"
+        explodeOffset={[0.10, -0.02, 0.04]}
+        interaction={interaction}
+      >
+        <group position={[0.215, 0.485, vz]}>
+          <mesh userData={{ isHitBox: true }}>
+            <boxGeometry args={[0.075, 0.075, 0.095]} />
+            <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+          </mesh>
+          {/* Mounting bracket arm */}
+          <mesh position={[-0.045, -0.03, 0]} castShadow>
+            <boxGeometry args={[0.06, 0.012, 0.05]} />
+            <meshStandardMaterial color="#64748b" metalness={0.8} roughness={0.35} />
+          </mesh>
+          {/* IP-rated shielded junction box */}
+          <mesh castShadow>
+            <boxGeometry args={[0.054, 0.046, 0.078]} />
+            <meshStandardMaterial color="#e2e8f0" metalness={0.65} roughness={0.35} />
+          </mesh>
+          <mesh position={[0.028, 0, 0]}>
+            <boxGeometry args={[0.004, 0.034, 0.062]} />
+            <meshStandardMaterial color="#475569" roughness={0.5} />
+          </mesh>
+          {/* Sealed cable glands */}
+          {[-0.022, 0, 0.022].map((gz, gi) => (
+            <mesh key={gi} position={[-0.03, 0, gz]} rotation={[0, 0, Math.PI / 2]}>
+              <cylinderGeometry args={[0.0045, 0.0045, 0.01, 10]} />
+              <meshStandardMaterial color="#1e293b" roughness={0.5} />
+            </mesh>
+          ))}
+        </group>
+      </ComponentModel>
+
+      {/* 24. OPTIONAL VESSEL HEATING ARRANGEMENT & THERMAL CUTOFF COLLAR */}
+      <ComponentModel
+        id="heater-element"
+        explodeOffset={[0.08, -0.02, 0.06]}
+        interaction={interaction}
+      >
+        <group position={[vx, 0.56, vz]}>
+          <mesh userData={{ isHitBox: true }}>
+            <cylinderGeometry args={[vr + 0.018, vr + 0.018, 0.055, 24]} />
+            <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+          </mesh>
+          {/* Wrap-around optional band collar leaving front sight window unobstructed */}
+          <mesh castShadow>
+            <cylinderGeometry
+              args={[vr + 0.006, vr + 0.006, 0.038, 32, 1, true, 0.92, Math.PI * 2 - 1.84]}
+            />
+            <meshStandardMaterial
+              color={telemetry.heaterActive ? '#ea580c' : '#64748b'}
+              emissive={telemetry.heaterActive ? '#ea580c' : '#000000'}
+              emissiveIntensity={telemetry.heaterActive ? 0.55 : 0}
+              metalness={0.65}
+              roughness={0.38}
+              side={THREE.DoubleSide}
+            />
+          </mesh>
+          {/* Independent hardware over-temperature cutoff housing */}
+          <mesh position={[vr + 0.012, 0.008, -0.02]} castShadow>
+            <boxGeometry args={[0.02, 0.03, 0.028]} />
+            <meshStandardMaterial color="#1e293b" roughness={0.45} />
           </mesh>
         </group>
       </ComponentModel>
