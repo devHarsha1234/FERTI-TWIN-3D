@@ -22,13 +22,13 @@ const WIRING_LEGEND = [
   {
     color: '#2563EB',
     name: 'BLUE — 24 V DC Control, Discrete I/O & CN2 Encoder',
-    path: '24V SMPS → FX5U PLC → Relays → Pumps/Valves | HG-KNS23 22-bit Encoder CN2 ↔ MR-JET-20G',
-    status: 'Finalized',
+    path: '24V SMPS → FX5U PLC → Relays → Gravity NC Solenoid Valves A/B, Discharge Valve, 5/2 Valve | CN2 ↔ MR-JET-20G',
+    status: 'Finalized (Gravity-fed NC dosing valves; no pumps)',
   },
   {
     color: '#16A34A',
     name: 'GREEN — Prototype Sensor Acquisition Front-Ends',
-    path: 'Load Cells → Junction Box → HX711 ADC | EC Probes 1&2 → Independent EC Interfaces | PT100 → MAX31865 → ESP32 Node',
+    path: '1× Single-Point Load Cell → HX711 ADC | EC Probes 1&2 → Independent EC Interfaces | PT100 → MAX31865 → ESP32 Node',
     status: 'Prototype Arrangement (Pending calibration & repeatability testing)',
   },
   {
@@ -52,7 +52,7 @@ const WIRING_LEGEND = [
   {
     color: '#64748B',
     name: 'GREY — Mechanical Linkages',
-    path: 'Tank Support Ring → 4× Load Cells | HG-KNS23 → 14/8 Jaw Coupling → Support Bearing → SS316 Ø8 Shaft | Cylinder → Gate',
+    path: 'Tank Platen → 1× Single-Point Load Cell | HG-KNS23 → 14/8 Coupling → Bearing → SS316 Ø8 Shaft (Ø40 45° Impeller) | Cylinder → Gate',
     status: 'Mechanical Assembly',
   },
 ];
@@ -60,11 +60,11 @@ const WIRING_LEGEND = [
 const SIGNAL_CHAINS = [
   {
     title: 'Servo Mixing Drive Chain (1:1 Direct)',
-    chain: 'FX5U-32MT/ES (CC-Link IE Field Basic) ↔ MR-JET-20G (200W, 200–240V AC) → U/V/W + 22-bit CN2 ↔ HG-KNS23 (50–400 RPM)',
+    chain: 'FX5U-32MT/ES (CC-Link IE Field Basic) ↔ MR-JET-20G (200W) → 63×60 Junction Block + 2m CN2 Encoder ↔ HG-KNS23 (50–400 RPM)',
   },
   {
-    title: 'Gravimetric Weighing Chain (Prototype)',
-    chain: 'Load Cells (mV/V) → Junction Box → HX711 ADC → ESP32 (Filter/Stability) → RS-485 Modbus RTU → FX5U Master',
+    title: 'Gravimetric Weighing Chain (Single Load Cell)',
+    chain: '1× Single-Point Load Cell (mV/V) → HX711 ADC → ESP32 (Filter/Stability) → RS-485 Modbus RTU → FX5U Master',
   },
   {
     title: 'Dual EC & PT100 Thermal Chain (Prototype)',

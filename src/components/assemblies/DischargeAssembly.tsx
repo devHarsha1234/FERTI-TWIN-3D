@@ -91,9 +91,24 @@ export const DischargeAssembly: React.FC<DischargeAssemblyProps> = ({
       {/* BOTTOM OUTLET PIPE & DISCHARGE TUBING */}
       <ComponentModel
         id="discharge-pipe"
-        explodeOffset={[0, -0.02, 0.05]}
+        explodeOffset={[0, 0, 0]}
         interaction={interaction}
       >
+        <group position={[-0.050, 0.456, -0.135]}>
+          {/* Corrugated flexible elastomer/PTFE isolation bellows preventing rigid pipe bypass on 1x Load Cell */}
+          <mesh position={[0, -0.012, 0]} castShadow>
+            <cylinderGeometry args={[0.0115, 0.0115, 0.022, 16]} />
+            <meshStandardMaterial color="#1e293b" roughness={0.82} />
+          </mesh>
+          <mesh position={[0, -0.006, 0]}>
+            <torusGeometry args={[0.0125, 0.0022, 8, 18]} />
+            <meshStandardMaterial color="#334155" roughness={0.8} />
+          </mesh>
+          <mesh position={[0, -0.016, 0]}>
+            <torusGeometry args={[0.0125, 0.0022, 8, 18]} />
+            <meshStandardMaterial color="#334155" roughness={0.8} />
+          </mesh>
+        </group>
         <mesh geometry={upperOuterGeom}>
           <meshStandardMaterial color="#e2e8f0" transparent opacity={0.42} roughness={0.22} depthWrite={false} />
         </mesh>
@@ -137,7 +152,7 @@ export const DischargeAssembly: React.FC<DischargeAssemblyProps> = ({
       {/* NORMALLY CLOSED 24V DC SOLENOID VALVE */}
       <ComponentModel
         id="discharge-valve"
-        explodeOffset={[0.05, -0.02, 0.04]}
+        explodeOffset={[0, 0, 0]}
         interaction={interaction}
       >
         <group position={[-0.050, 0.376, -0.015]}>
@@ -167,7 +182,7 @@ export const DischargeAssembly: React.FC<DischargeAssemblyProps> = ({
       {/* OVERHEAD ORANGE DISPENSING NOZZLE (Centered above conveyor filling position X = -50, Z = +195 mm) */}
       <ComponentModel
         id="filling-nozzle"
-        explodeOffset={[0, 0.05, 0.08]}
+        explodeOffset={[0, 0, 0]}
         interaction={interaction}
       >
         {/* Cantilever mounting arm from front frame rail (Z = +5 -> +195 mm) */}

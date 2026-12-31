@@ -18,6 +18,8 @@ import {
 import {
   ConveyorConfig,
   DEFAULT_CONVEYOR_CONFIG,
+  DEFAULT_TANK_CONFIG,
+  TankConfig,
 } from '../config/machineConfig';
 import { calculateMixtureColor } from '../utils/liquidColorMixing';
 
@@ -28,6 +30,7 @@ interface ProcessAnimationProps {
   stageProgress: number;
   recipe: BatchRecipe;
   conveyorConfig: ConveyorConfig;
+  tankConfig: TankConfig;
   telemetry: TelemetrySnapshot;
   onStart: () => void;
   onPause: () => void;
@@ -36,6 +39,7 @@ interface ProcessAnimationProps {
   onJumpStage: (idx: number) => void;
   onUpdateRecipe: (partial: Partial<BatchRecipe>) => void;
   onUpdateConveyorConfig: (partial: Partial<ConveyorConfig>) => void;
+  onUpdateTankConfig: (partial: Partial<TankConfig>) => void;
 }
 
 export const ProcessAnimation: React.FC<ProcessAnimationProps> = ({
@@ -45,6 +49,7 @@ export const ProcessAnimation: React.FC<ProcessAnimationProps> = ({
   stageProgress,
   recipe,
   conveyorConfig,
+  tankConfig,
   telemetry,
   onStart,
   onPause,
@@ -53,6 +58,7 @@ export const ProcessAnimation: React.FC<ProcessAnimationProps> = ({
   onJumpStage,
   onUpdateRecipe,
   onUpdateConveyorConfig,
+  onUpdateTankConfig,
 }) => {
   const currentStage = PROCESS_STAGES[stageIndex];
   const isIdle = phase === 'idle';
@@ -415,6 +421,58 @@ export const ProcessAnimation: React.FC<ProcessAnimationProps> = ({
 
         <div className="text-[9px] text-slate-500">
           Belt fits {telemetry.conveyorKinematics.maxBottlesOnBeltOnly} tight (+210mm tray = 5–6)
+        </div>
+      </div>
+
+      {/* Configurable HDPE Ingredient Tank Dimensions (Provisional) */}
+      <div className="rounded-md border border-slate-200 bg-white p-2 space-y-1.5 text-[10px]">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-1 font-bold uppercase tracking-wider text-slate-600">
+            <FlaskConical className="w-3 h-3 text-sky-700" />
+            <span>HDPE Tank Size (Prov.)</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => onUpdateTankConfig(DEFAULT_TANK_CONFIG)}
+            className="text-[9px] font-semibold text-sky-700 hover:underline"
+          >
+            Reset ~2L
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 gap-1 font-mono text-[9px] bg-slate-50 rounded p-1.5 border border-slate-100">
+          <div>Cap: <strong>{tankConfig.capacityLiters.toFixed(1)} L × 2</strong></div>
+          <div>Dims: <strong>Ø{tankConfig.diameterMm}×{tankConfig.heightMm}mm</strong></div>
+        </div>
+
+        <div className="flex items-center justify-between gap-1.5">
+          <span className="text-slate-700 shrink-0">Ø mm</span>
+          <input
+            type="range"
+            aria-label="Tank outer diameter"
+            min={90}
+            max={125}
+            step={2}
+            value={tankConfig.diameterMm}
+            onChange={(e) => onUpdateTankConfig({ diameterMm: Number(e.target.value) })}
+            className="flex-1 min-w-[40px] accent-sky-700"
+          />
+          <span className="font-mono font-bold text-slate-800 shrink-0">{tankConfig.diameterMm}</span>
+        </div>
+
+        <div className="flex items-center justify-between gap-1.5">
+          <span className="text-slate-700 shrink-0">H mm</span>
+          <input
+            type="range"
+            aria-label="Tank body height"
+            min={170}
+            max={245}
+            step={5}
+            value={tankConfig.heightMm}
+            onChange={(e) => onUpdateTankConfig({ heightMm: Number(e.target.value) })}
+            className="flex-1 min-w-[40px] accent-sky-700"
+          />
+          <span className="font-mono font-bold text-slate-800 shrink-0">{tankConfig.heightMm}</span>
         </div>
       </div>
     </div>

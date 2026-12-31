@@ -1,8 +1,10 @@
 import { PROCESS_STAGES, type ProcessStageSpec } from '../data/processStages.ts';
 import {
   DEFAULT_CONVEYOR_CONFIG,
+  DEFAULT_TANK_CONFIG,
   MACHINE_LAYOUT,
   type ConveyorConfig,
+  type TankConfig,
 } from '../config/machineConfig.ts';
 import {
   computeConveyorKinematics,
@@ -152,6 +154,7 @@ export interface TelemetrySnapshot {
   gateExtendedSensor: boolean; // Reed sensor confirming gate locked
   gateRetractedSensor: boolean; // Reed sensor confirming gate clear
   // Conveyor Photoelectric Sensors, Config & Kinematics
+  tankConfig: TankConfig;
   conveyorConfig: ConveyorConfig;
   conveyorKinematics: ConveyorKinematics;
   infeedPresenceDetected: boolean;
@@ -388,7 +391,8 @@ export function smoothstep01(t: number): number {
 
 export function computeTelemetrySnapshot(
   state: SimulationState,
-  conveyorConfig: ConveyorConfig = DEFAULT_CONVEYOR_CONFIG
+  conveyorConfig: ConveyorConfig = DEFAULT_CONVEYOR_CONFIG,
+  tankConfig: TankConfig = DEFAULT_TANK_CONFIG
 ): TelemetrySnapshot {
   const stage = PROCESS_STAGES[state.stageIndex];
   const p = state.phase === 'idle' ? 0 : state.phase === 'complete' ? 1 : state.stageProgress;
@@ -427,10 +431,11 @@ export function computeTelemetrySnapshot(
   const bottleDispenseG = getBottleDispenseTargetG(finalTotalMassG);
   const maxContainerFillRatio = bottleDispenseG / BOTTLE_CAPACITY_G;
 
+  const tankCapG = Math.max(500, tankConfig.capacityLiters * 1000);
   const initialTankA = 0.90;
   const initialTankB = 0.90;
-  const drawnTankA = (finalActualA / INITIAL_TANK_CAPACITY_G) * 0.85;
-  const drawnTankB = (finalActualB / INITIAL_TANK_CAPACITY_G) * 0.85;
+  const drawnTankA = (finalActualA / tankCapG) * 0.85;
+  const drawnTankB = (finalActualB / tankCapG) * 0.85;
 
   let tankALevel = initialTankA;
   let tankBLevel = initialTankB;
@@ -671,12 +676,12 @@ export function computeTelemetrySnapshot(
           vesselMixBlend
         );
 
-  // Actuator & sensor states synchronized strictly with playing/phase state
+  // Actuator & sensor states synchronized strictly with playing/phase state (gravity-fed NC valves, zero pumps)
   const runningActuators = state.phase === 'active' && state.isPlaying;
-  const pumpAActive = runningActuators && stage.id === 'fill-a' && finalActualA > 0 && p < 0.78;
-  const pumpBActive = runningActuators && stage.id === 'fill-b' && finalActualB > 0 && p < 0.78;
-  const dosingValveAOpen = pumpAActive;
-  const dosingValveBOpen = pumpBActive;
+  const dosingValveAOpen = runningActuators && stage.id === 'fill-a' && finalActualA > 0 && p < 0.78;
+  const dosingValveBOpen = runningActuators && stage.id === 'fill-b' && finalActualB > 0 && p < 0.78;
+  const pumpAActive = false;
+  const pumpBActive = false;
   const mixerActive = runningActuators && stage.id === 'mix-heat' && finalTotalMassG > 0;
   const heaterActive = false; // No physical heater included per finalized mechanical architecture
 
@@ -779,7 +784,7 @@ export function computeTelemetrySnapshot(
   if (anomalyScenario === 'slow-dosing-a') {
     activeAlarms.push('Abnormal KNO₃ dosing rate detected (Tank A line restriction / low flow)');
     optimizationNotes.push(
-      'PLC compensated Target B gravimetrically to protect 3:2 ratio; schedule peristaltic tube inspection.'
+      'PLC compensated Target B gravimetrically to protect 3:2 ratio; inspect gravity valve A head & orifice.'
     );
   }
   if (nonUniformityAnomaly) {
@@ -853,8 +858,8 @@ export function computeTelemetrySnapshot(
     vesselMixBlend,
     isSeparatedIngredients,
     vesselUnifiedColor,
-    streamAActive: pumpAActive,
-    streamBActive: pumpBActive,
+    streamAActive: dosingValveAOpen,
+    streamBActive: dosingValveBOpen,
     dischargeLiquidColor: finalMixtureColor,
     pumpAActive,
     pumpBActive,
@@ -872,6 +877,7 @@ export function computeTelemetrySnapshot(
     pneumatic52Energized,
     gateExtendedSensor,
     gateRetractedSensor,
+    tankConfig,
     conveyorConfig,
     conveyorKinematics,
     infeedPresenceDetected,

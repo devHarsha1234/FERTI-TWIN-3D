@@ -14,25 +14,27 @@ const PRESET_VIEWS: Record<
   Exclude<CameraPreset, 'custom-focus'>,
   { pos: [number, number, number]; target: [number, number, number] }
 > = {
-  // View 1 — Complete Compact Machine Overview (1000 x 600 x 1150 mm envelope)
-  iso: { pos: [1.28, 1.04, 1.62], target: [0.0, 0.52, 0.0] },
-  // View 2 — Ingredient Dosing (2 L Tanks A/B + Dosing Pumps A/B + Inlet Tubing)
-  dosing: { pos: [-0.28, 0.78, 0.65], target: [-0.335, 0.68, -0.135] },
-  // View 3 — Mixing Vessel (24V Geared Motor, Shaft, Impeller, Load Cells, PT100, EC Probes)
-  mixing: { pos: [0.35, 0.72, 0.68], target: [-0.05, 0.60, -0.135] },
+  // View 1 — Complete Compact Machine Overview (730 x 560 x 1202 mm envelope)
+  iso: { pos: [1.18, 1.02, 1.48], target: [0.05, 0.56, -0.02] },
+  // View 2 — Relocated Upper Assembly B Tanks & Front Gravity Valves Centered Over Mixing Vessel
+  dosing: { pos: [-0.02, 1.06, 0.62], target: [-0.05, 1.02, -0.11] },
+  // View 3 — Mixing Assembly (Unchanged HG-KNS23 Servo, Impeller, 1x Load Cell, PT100, EC Probes)
+  mixing: { pos: [0.35, 0.74, 0.68], target: [-0.05, 0.64, -0.135] },
   // View 4 — Discharge & Orange Nozzle (NC Filling Valve, Orange Nozzle, Gate & Bottle)
   filling: { pos: [0.24, 0.34, 0.56], target: [-0.05, 0.24, 0.195] },
   // View 5 — 500 mm Lab Conveyor & Left Timing Drive + 3 Blue-Face Sensors
   conveyor: { pos: [-0.26, 0.44, 0.98], target: [-0.04, 0.17, 0.195] },
-  // View 6 — Electrical Control Panel (FX5U, GS2107 HMI, MXF100 PAC Prov., ESP32, 6A/16A MCBs)
-  panel: { pos: [0.285, 0.68, 0.88], target: [0.285, 0.66, -0.135] },
+  // View 6 — Compact Electrical Control Panel (300 x 260 x 860 mm: FX5U, GS2107 HMI, MR-JET-20G, Safety Relay)
+  panel: { pos: [0.25, 0.68, 0.80], target: [0.25, 0.66, -0.14] },
   // Standard Orthographic-Style Views
-  front: { pos: [0.0, 0.54, 1.72], target: [0.0, 0.52, 0.0] },
-  rear: { pos: [0.0, 0.54, -1.72], target: [0.0, 0.52, 0.0] },
-  left: { pos: [-1.76, 0.54, 0.02], target: [0.0, 0.52, 0.02] },
-  right: { pos: [1.76, 0.54, 0.02], target: [0.0, 0.52, 0.02] },
-  top: { pos: [0.0, 2.05, 0.04], target: [0.0, 0.40, 0.0] },
+  front: { pos: [0.05, 0.56, 1.56], target: [0.05, 0.56, 0.0] },
+  rear: { pos: [0.05, 0.56, -1.56], target: [0.05, 0.56, 0.0] },
+  left: { pos: [-1.58, 0.56, -0.02], target: [0.05, 0.56, -0.02] },
+  right: { pos: [1.58, 0.56, -0.02], target: [0.05, 0.56, -0.02] },
+  top: { pos: [0.05, 1.95, 0.04], target: [0.05, 0.42, 0.0] },
   closeup: { pos: [0.26, 0.44, 0.48], target: [-0.05, 0.26, 0.16] },
+  // View 7 — Packed Transport / Disassembled Modular Array
+  transport: { pos: [0.78, 1.32, 1.95], target: [-0.06, 0.38, 0.08] },
 };
 
 export const CameraControls: React.FC<CameraControlsProps> = ({

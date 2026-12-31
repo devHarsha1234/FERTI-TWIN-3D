@@ -1,4 +1,12 @@
-export type DimensionStatus = 'Verified' | 'Provisional' | 'Proposed';
+import {
+  MACHINE_ENVELOPE,
+  MS_FRAME_SPEC,
+  MIXER_SERVO_SPEC,
+  DEFAULT_TANK_CONFIG,
+  DEFAULT_CONVEYOR_CONFIG,
+} from '../config/machineConfig';
+
+export type DimensionStatus = 'VERIFIED' | 'PROVISIONAL' | 'UNKNOWN';
 
 export interface ComponentDimensionSpec {
   manufacturer: string;
@@ -8,21 +16,55 @@ export interface ComponentDimensionSpec {
   heightMm?: number | string;
   diameterMm?: number | string;
   capacity?: string;
+  material?: string;
+  mountingMethod?: string;
+  parentAssembly?: string;
+  configurable?: boolean;
   mounting: string;
   dimensionStatus: DimensionStatus;
   note?: string;
 }
 
-export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
-  'machine-frame': {
-    manufacturer: 'Custom Fabricated',
-    modelNumber: '3030 T-Slot Extrusion Skid (Proposed)',
-    lengthMm: 970,
+const RAW_COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
+  'frame-lower-chassis': {
+    manufacturer: 'Custom Welded MS',
+    modelNumber: 'Assembly A — Compact Lower Main Chassis (Welded 30 × 30 × 2 mm MS SHS)',
+    lengthMm: MACHINE_ENVELOPE.msFrameLengthMm,
     widthMm: 310,
-    heightMm: 1125,
-    mounting: '8 × rubber leveling feet bolted to floor base; houses process & control bays',
-    dimensionStatus: 'Proposed',
-    note: 'Compact skid inside 1000 × 600 × 1150 mm target envelope (below 1219.2 mm / 4 ft limit).',
+    heightMm: MACHINE_ENVELOPE.lowerChassisHeightMm,
+    material: MS_FRAME_SPEC.material,
+    mountingMethod: 'Single welded MS chassis on 6 leveling feet (removed left tank bay) — stays 100% intact',
+    parentAssembly: 'Assembly A — Compact Lower Main Chassis',
+    mounting: 'Floor datum X = -215..+425 mm, Y = 0..1125 mm (overall machine w/ fixed conveyor = 730 × 560 mm); carries unchanged HG-KNS23, vessel, 1× load cell, conveyor & compact cabinet',
+    dimensionStatus: 'PROVISIONAL',
+    note: '330 mm shorter MS base (640 vs 970 mm); longest column is 1030 mm. Structural stress/tipping checks NOT yet performed.',
+  },
+  'frame-upper-assembly': {
+    manufacturer: 'Custom Welded MS + SS304 + EPDM',
+    modelNumber: 'Assembly B — Centered 4-Post Tank Frame & Common Flat MS Platform',
+    lengthMm: 320,
+    widthMm: 310,
+    heightMm: MACHINE_ENVELOPE.upperFrameHeightMm,
+    material: 'Powder-Coated 30 × 30 × 2 mm MS SHS + 4 mm Flat MS Plate + SS304 Straps + EPDM Liner',
+    mountingMethod: 'Detaches cleanly as one welded 4-post assembly via 4 horizontal bolted M8 flanges at Y = 920 mm',
+    parentAssembly: 'Assembly B — Upper Detachable Structure',
+    configurable: true,
+    mounting: 'Y = 920..1000 mm centered over mixing bay; flat 295×275×4 mm platform (Y = 995 mm, 42 mm above HG-KNS23 cap) + 4 L-stops, SS straps & front valve rail',
+    dimensionStatus: 'PROVISIONAL',
+    note: '~282 mm overall height w/ empty ~2 L HDPE tanks strapped; no curved tank cradles.',
+  },
+  'frame-bolted-joints': {
+    manufacturer: 'Custom MS Plates & Hardware',
+    modelNumber: '4× Horizontal Bolted M8 Flange Joints + Ø8 Locating Pins (Y = 920 mm)',
+    lengthMm: 80,
+    widthMm: 80,
+    heightMm: 10,
+    material: '5 mm Welded MS Flange Plates + Ø8 Steel Locating Pins + Class 8.8 M8 Bolts/Washers/Nuts',
+    mountingMethod: '4 corner pairs (4 × M8 bolts + flat/spring washers + nuts + 1 × Ø8 locating pin per joint) accessible with open wrench',
+    parentAssembly: 'Horizontal Separation Plane (Y = 920 mm)',
+    mounting: 'Separates Assembly B from Assembly A cleanly at X = -200/+90 mm, Z = -275/+5 mm, Y = 920 mm',
+    dimensionStatus: 'PROVISIONAL',
+    note: 'Preliminary M8 fastener & 5 mm plate proposal; shear/preload calculations NOT yet performed.',
   },
   'safety-guards': {
     manufacturer: 'Custom Fabricated',
@@ -31,7 +73,7 @@ export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
     widthMm: 24,
     heightMm: 650,
     mounting: 'Hinged/bracketed onto front 3030 columns over wet dosing & mixing bays',
-    dimensionStatus: 'Proposed',
+    dimensionStatus: 'PROVISIONAL',
   },
   'e-stop': {
     manufacturer: 'Industrial Standard',
@@ -41,7 +83,7 @@ export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
     heightMm: 46,
     diameterMm: '22 mm panel cutout (40 mm head)',
     mounting: 'Flush-mounted on upper hinged control enclosure front door (Y = 490 mm)',
-    dimensionStatus: 'Provisional',
+    dimensionStatus: 'UNKNOWN',
   },
   'main-isolator': {
     manufacturer: 'Industrial Standard',
@@ -50,25 +92,35 @@ export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
     widthMm: 58,
     heightMm: 44,
     mounting: 'Door-interlocked handle on control enclosure front door (Y = 490 mm)',
-    dimensionStatus: 'Provisional',
+    dimensionStatus: 'PROVISIONAL',
   },
   'tank-a': {
     manufacturer: 'Lab / Chemical Standard',
-    modelNumber: 'Chemical-Compatible Reservoir (~2 L)',
-    heightMm: 245,
-    diameterMm: 112,
-    capacity: '~2.0 L nominal (Potassium Nitrate KNO₃)',
-    mounting: 'Seated on upper dosing shelf (Y = 732 mm) with bottom outlet fitting',
-    dimensionStatus: 'Provisional',
+    modelNumber: 'Chemical-Compatible HDPE Reservoir (~2 L, Configurable)',
+    heightMm: DEFAULT_TANK_CONFIG.heightMm,
+    diameterMm: DEFAULT_TANK_CONFIG.diameterMm,
+    capacity: `~${DEFAULT_TANK_CONFIG.capacityLiters.toFixed(1)} L nominal (Potassium Nitrate KNO₃)`,
+    material: DEFAULT_TANK_CONFIG.material,
+    mountingMethod: 'Seated on 4 mm flat MS platform with EPDM rubber pad, simple L-stops & SS retaining strap',
+    parentAssembly: 'Assembly B — Upper Detachable Structure',
+    configurable: true,
+    mounting: 'Flat MS platform centered above mixing vessel (X = -122 mm, Y = 1002 mm, Z = -135 mm)',
+    dimensionStatus: 'PROVISIONAL',
+    note: 'Capacity and Ø/H dimensions are configurable in UI pending final tank vendor selection.',
   },
   'tank-b': {
     manufacturer: 'Lab / Chemical Standard',
-    modelNumber: 'Chemical-Compatible Reservoir (~2 L)',
-    heightMm: 245,
-    diameterMm: 112,
-    capacity: '~2.0 L nominal (Monopotassium Phosphate MKP)',
-    mounting: 'Seated on upper dosing shelf (Y = 732 mm) with bottom outlet fitting',
-    dimensionStatus: 'Provisional',
+    modelNumber: 'Chemical-Compatible HDPE Reservoir (~2 L, Configurable)',
+    heightMm: DEFAULT_TANK_CONFIG.heightMm,
+    diameterMm: DEFAULT_TANK_CONFIG.diameterMm,
+    capacity: `~${DEFAULT_TANK_CONFIG.capacityLiters.toFixed(1)} L nominal (Monopotassium Phosphate MKP)`,
+    material: DEFAULT_TANK_CONFIG.material,
+    mountingMethod: 'Seated on 4 mm flat MS platform with EPDM rubber pad, simple L-stops & SS retaining strap',
+    parentAssembly: 'Assembly B — Upper Detachable Structure',
+    configurable: true,
+    mounting: 'Flat MS platform centered above mixing vessel (X = +22 mm, Y = 1002 mm, Z = -135 mm)',
+    dimensionStatus: 'PROVISIONAL',
+    note: 'Capacity and Ø/H dimensions are configurable in UI pending final tank vendor selection.',
   },
   'tank-a-level-sensor': {
     manufacturer: 'Industrial Standard',
@@ -76,8 +128,11 @@ export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
     lengthMm: 20,
     widthMm: 14,
     heightMm: 26,
-    mounting: 'External tank-wall bracket on Tank A lower zone (Y = 778 mm)',
-    dimensionStatus: 'Provisional',
+    material: 'PBT / Polymer Sensor Housing',
+    mountingMethod: 'Clamp bracket on Tank A lower side wall',
+    parentAssembly: 'Assembly B — Upper Detachable Structure',
+    mounting: 'External tank-wall bracket on Tank A lower zone (Y = 522 mm)',
+    dimensionStatus: 'UNKNOWN',
   },
   'tank-b-level-sensor': {
     manufacturer: 'Industrial Standard',
@@ -85,84 +140,93 @@ export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
     lengthMm: 20,
     widthMm: 14,
     heightMm: 26,
-    mounting: 'External tank-wall bracket on Tank B lower zone (Y = 778 mm)',
-    dimensionStatus: 'Provisional',
+    material: 'PBT / Polymer Sensor Housing',
+    mountingMethod: 'Clamp bracket on Tank B lower side wall',
+    parentAssembly: 'Assembly B — Upper Detachable Structure',
+    mounting: 'External tank-wall bracket on Tank B lower zone (Y = 522 mm)',
+    dimensionStatus: 'UNKNOWN',
   },
-  'pump-a': {
-    manufacturer: 'Pending Selection',
-    modelNumber: '24 V DC Compact Peristaltic Dosing Pump',
-    lengthMm: 95,
-    widthMm: 84,
-    heightMm: 100,
-    mounting: 'Bolted onto mid dosing shelf directly beneath Tank A (Y = 447 mm)',
-    dimensionStatus: 'Provisional',
+  'dosing-valve-a': {
+    manufacturer: 'Pending Selection (Zero-Differential NC)',
+    modelNumber: '24 V DC Direct-Acting Gravity Solenoid Valve A (KNO₃ Line)',
+    lengthMm: 46,
+    widthMm: 34,
+    heightMm: 62,
+    material: 'Chemical-Compatible Polymer / SS316 Body + Viton/EPDM Seal',
+    mountingMethod: 'Bracketed onto accessible front Assembly B rail (Y = 912 mm, Z = -68 mm) clear of servo rail',
+    parentAssembly: 'Assembly B — Upper Detachable Structure',
+    mounting: 'Mounted at X = -112 mm, Y = 912 mm, Z = -68 mm directly above Mixing Lid Port A',
+    dimensionStatus: 'UNKNOWN',
+    note: 'Ordinary pilot valves fail at ~300–480 mm static head; direct-acting zero-differential model pending selection & bench test.',
   },
-  'pump-b': {
-    manufacturer: 'Pending Selection',
-    modelNumber: '24 V DC Compact Peristaltic Dosing Pump',
-    lengthMm: 95,
-    widthMm: 84,
-    heightMm: 100,
-    mounting: 'Bolted onto mid dosing shelf directly beneath Tank B (Y = 447 mm)',
-    dimensionStatus: 'Provisional',
-  },
-  'dosing-valves': {
-    manufacturer: 'Industrial Standard',
-    modelNumber: 'Inline Check / Dosing Isolation Valves (Set of 2)',
-    lengthMm: 32,
-    widthMm: 20,
-    heightMm: 38,
-    mounting: 'Inline on Pump A & Pump B outlet lines before vertical riser',
-    dimensionStatus: 'Provisional',
+  'dosing-valve-b': {
+    manufacturer: 'Pending Selection (Zero-Differential NC)',
+    modelNumber: '24 V DC Direct-Acting Gravity Solenoid Valve B (MKP Line)',
+    lengthMm: 46,
+    widthMm: 34,
+    heightMm: 62,
+    material: 'Chemical-Compatible Polymer / SS316 Body + Viton/EPDM Seal',
+    mountingMethod: 'Bracketed onto accessible front Assembly B rail (Y = 912 mm, Z = -68 mm) clear of servo rail',
+    parentAssembly: 'Assembly B — Upper Detachable Structure',
+    mounting: 'Mounted at X = +12 mm, Y = 912 mm, Z = -68 mm directly above Mixing Lid Port B',
+    dimensionStatus: 'UNKNOWN',
+    note: 'Accounts for gravity head drop & closing overshoot; physical valve model & orifice pending selection.',
   },
   'tubing-a': {
     manufacturer: 'Chemical Tubing Standard',
-    modelNumber: 'Dedicated Flexible Silicone / PTFE Tube Line A',
+    modelNumber: 'Short Vertical Gravity Drop Tube Line A',
     diameterMm: '6–8 mm OD (Provisional)',
-    mounting: 'Independent drop entry into Mixing Vessel Lid Port A (flexible slack loop)',
-    dimensionStatus: 'Provisional',
+    material: 'Flexible Silicone / PTFE',
+    mountingMethod: 'Short direct downward drop (Y = 996 → 912 → 695 mm) clearing HG-KNS23 & sensor probes',
+    parentAssembly: 'Assembly B → Mixing Vessel Lid',
+    mounting: 'Tank A front bulkhead → Valve A (Z = -68 mm) → Lid Port A ([-84, 695, -70] mm)',
+    dimensionStatus: 'PROVISIONAL',
   },
   'tubing-b': {
     manufacturer: 'Chemical Tubing Standard',
-    modelNumber: 'Dedicated Flexible Silicone / PTFE Tube Line B',
+    modelNumber: 'Short Vertical Gravity Drop Tube Line B',
     diameterMm: '6–8 mm OD (Provisional)',
-    mounting: 'Independent drop entry into Mixing Vessel Lid Port B (flexible slack loop)',
-    dimensionStatus: 'Provisional',
+    material: 'Flexible Silicone / PTFE',
+    mountingMethod: 'Short direct downward drop (Y = 996 → 912 → 695 mm) clearing HG-KNS23 & sensor probes',
+    parentAssembly: 'Assembly B → Mixing Vessel Lid',
+    mounting: 'Tank B front bulkhead → Valve B (Z = -68 mm) → Lid Port B ([-16, 695, -70] mm)',
+    dimensionStatus: 'PROVISIONAL',
   },
   'mixing-vessel': {
     manufacturer: 'Custom / Lab Fabricated',
-    modelNumber: 'Vertical Cylindrical Sight-Window Vessel',
+    modelNumber: 'SS316 Vertical Cylindrical Sight-Window Vessel',
     heightMm: 215,
     diameterMm: 168,
     capacity: '~2–3 L gross capacity (~2.4 L working)',
-    mounting: 'Supported exclusively on 4-point load-cell weighing ring (37–50 mm radial gap to frame)',
-    dimensionStatus: 'Proposed',
+    material: 'SS316 Stainless Steel + Borosilicate Sight Strip',
+    mountingMethod: 'Supported exclusively on 1× central weighing platen with flexible tubing isolation',
+    parentAssembly: 'Assembly A — Vessel Weighing Bridge (1× Load Cell)',
+    mounting: 'Supported exclusively on single central load-cell platen (37–50 mm radial gap to frame)',
+    dimensionStatus: 'PROVISIONAL',
   },
   'vessel-lid': {
     manufacturer: 'Custom Fabricated',
     modelNumber: 'Multi-Port Sealed Vessel Top Lid',
     heightMm: 20,
     diameterMm: 188,
-    mounting: 'Clamped atop mixing vessel flange with probe glands & central bearing boss',
-    dimensionStatus: 'Proposed',
+    material: 'SS316 Stainless Steel',
+    mountingMethod: 'Clamped atop mixing vessel flange with probe glands & shaft seal port',
+    parentAssembly: 'Mixing Vessel Assembly',
+    mounting: 'Clamped atop mixing vessel flange with probe glands & central seal boss',
+    dimensionStatus: 'PROVISIONAL',
   },
-  'load-cells': {
+  'load-cell': {
     manufacturer: 'Pending Selection',
-    modelNumber: '4 × Matched Strain-Gauge Load Cells + Carrier',
-    lengthMm: 195,
-    widthMm: 195,
-    heightMm: 52,
-    mounting: 'Bolted between slotted vessel support bridge (Y = 414 mm) and upper weighing ring',
-    dimensionStatus: 'Provisional',
-  },
-  'load-cell-junction-box': {
-    manufacturer: 'Industrial Standard',
-    modelNumber: '4-Channel Bridge Summing Enclosure',
-    lengthMm: 44,
-    widthMm: 62,
-    heightMm: 38,
-    mounting: 'Bracketed on right side of vessel support bridge (isolated from weighing ring)',
-    dimensionStatus: 'Provisional',
+    modelNumber: '1× Single-Point Cantilevered Strain-Gauge Load Cell',
+    lengthMm: 130,
+    widthMm: 30,
+    heightMm: 22,
+    material: 'Anodized Aluminum Alloy / Stainless Hermetic Seal + Elastomer Isolation Pad',
+    mountingMethod: 'Fixed dead end bolted to rear MS vessel bridge + live end carrying annular vessel platen (overload stop)',
+    parentAssembly: 'Assembly A — Slotted Vessel Bridge',
+    mounting: 'Cantilevered centrally beneath mixing vessel platen (Y = 405..460 mm); zero load-path bypass',
+    dimensionStatus: 'UNKNOWN',
+    note: 'Replaced earlier 4-cell summing concept with 1× single load cell wired directly to HX711 ADC.',
   },
   'hx711-adc': {
     manufacturer: 'Avia Semiconductor (Generic Module)',
@@ -171,19 +235,22 @@ export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
     widthMm: 52,
     heightMm: 70,
     mounting: 'DIN Rail #2 inside electrical enclosure (Y = 810 mm)',
-    dimensionStatus: 'Provisional',
+    dimensionStatus: 'PROVISIONAL',
     note: 'Prototype arrangement pending calibration & repeatability testing.',
   },
   'mixer-motor': {
     manufacturer: 'Mitsubishi Electric',
     modelNumber: 'HG-KNS23 (MELSERVO-JET, 200 W, Without Brake)',
-    lengthMm: 77.1,
-    widthMm: 60,
-    heightMm: 106.6,
+    lengthMm: MIXER_SERVO_SPEC.motorBodyMm.lengthBodyNoBrake,
+    widthMm: MIXER_SERVO_SPEC.motorBodyMm.width,
+    heightMm: MIXER_SERVO_SPEC.motorBodyMm.heightProfile,
     diameterMm: '60×60 flange | Ø50×5 pilot | Ø14×30 shaft (4×Ø5.8 on Ø70 PCD)',
-    mounting: 'Vertical flange on 100×100×6 mm bridge plate (Y = 846 mm; motor top Y = 953 mm)',
-    dimensionStatus: 'Verified',
-    note: 'Mitsubishi datasheet dimensions for HG-KNS23 without brake (~0.91 kg, 22-bit encoder, IP65). NOT brake model HG-KNS23B.',
+    material: 'Die-Cast Aluminum Housing + Coated Steel Frame (IP65)',
+    mountingMethod: '4 × M5 flange bolts into 100×100×6 mm bridge plate on Ø50 mm spigot',
+    parentAssembly: 'Assembly A — Overhead Mixer Portal',
+    mounting: 'Vertical flange on 100×100×6 mm plate (Y = 846 mm; axial 106.6 mm; profile 70×81 mm)',
+    dimensionStatus: 'VERIFIED',
+    note: 'Mitsubishi datasheet dims: 70 W × 81 H profile × 106.6 mm axial (no brake, NOT HG-KNS23B); 60×60 flange, Ø14×30 shaft.',
   },
   'mixer-coupling': {
     manufacturer: 'Proposed Mechanical Standard',
@@ -192,9 +259,12 @@ export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
     widthMm: 100,
     heightMm: 46,
     diameterMm: '32 mm coupling OD × 40 mm length (14 mm / 8 mm bores)',
+    material: 'MS/Aluminum Plate + Anodized Aluminum Clamp Hubs + Elastomer Spider',
+    mountingMethod: 'Plate bolted across Mixer Portal; clamping set-screw/hub onto Ø14 & Ø8 shafts',
+    parentAssembly: 'Assembly A — Overhead Mixer Portal',
     mounting: 'Motor bridge plate (Y = 843 mm) + enclosed flexible jaw coupling (Y = 805 mm)',
-    dimensionStatus: 'Proposed',
-    note: 'Proposed 100×100×6 mm mounting plate and Ø32×40 mm 14/8 mm flexible coupling (not manufacturer-certified coupling catalog dims).',
+    dimensionStatus: 'PROVISIONAL',
+    note: 'Proposed 100×100×6 mm mounting plate and 14/8 mm flexible coupling pending final mechanical validation.',
   },
   'shaft-bearing': {
     manufacturer: 'Proposed Mechanical Standard',
@@ -203,32 +273,45 @@ export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
     widthMm: 52,
     heightMm: 22,
     diameterMm: 'Ø34 mm housing around Ø8 mm SS316 shaft',
-    mounting: 'Frame cross-arm above tank entry (Y = 758 mm); isolates radial & vibration loads from HG-KNS23 bearings',
-    dimensionStatus: 'Proposed',
+    material: 'Sealed Chrome/SS Bearing Cartridge in Cast Flange Block',
+    mountingMethod: 'Bolted onto independent MS cross-arm above tank entry',
+    parentAssembly: 'Assembly A — Overhead Mixer Portal',
+    mounting: 'Frame cross-arm above tank entry (Y = 758 mm); isolates radial loads from HG-KNS23',
+    dimensionStatus: 'PROVISIONAL',
   },
   'mixer-shaft': {
     manufacturer: 'Custom / Machined SS316',
     modelNumber: 'SS316 Vertical Mixing Shaft (1:1 Direct Drive)',
     heightMm: 295,
     diameterMm: 8,
-    mounting: 'Coupled to 8 mm coupling bore (Y = 795 mm), supported by bearing (Y = 758 mm), down to impeller (Y = 518 mm)',
-    dimensionStatus: 'Proposed',
+    material: 'SS316 Stainless Steel',
+    mountingMethod: 'Clamped in 8 mm coupling bore through support bearing & tank entry seal',
+    parentAssembly: 'Overhead Agitator Assembly',
+    mounting: 'Coupled to 8 mm coupling (Y = 795 mm), supported at Y = 758 mm, down to impeller (Y = 518 mm)',
+    dimensionStatus: 'PROVISIONAL',
   },
   'shaft-seal': {
     manufacturer: 'Proposed Mechanical Standard',
     modelNumber: 'SS316 / PTFE Tank Entry Shaft Seal Gland (8 mm)',
     heightMm: 20,
     diameterMm: 26,
+    material: 'SS316 Gland Housing + PTFE Lip Seal',
+    mountingMethod: 'Bolted concentric gland into vessel lid center port',
+    parentAssembly: 'Mixing Vessel Lid',
     mounting: 'Mounted into vessel lid center port (Y = 714 mm) around Ø8 mm SS316 shaft',
-    dimensionStatus: 'Proposed',
+    dimensionStatus: 'PROVISIONAL',
   },
   impeller: {
     manufacturer: 'Custom / Pending Final Hydrodynamics',
-    modelNumber: '4-Blade Pitched Turbine Impeller (Provisional)',
-    diameterMm: 80,
-    heightMm: 18,
-    mounting: 'Keyed onto lower shaft tip inside mixing vessel (Y = 518 mm)',
-    dimensionStatus: 'Provisional',
+    modelNumber: '4-Blade Pitched Turbine Impeller (Ø40 mm, 45° Pitch — Proposed)',
+    diameterMm: 40,
+    heightMm: 14,
+    material: 'SS316 Stainless Steel',
+    mountingMethod: 'Keyed/set-screw hub onto Ø8 mm SS316 lower shaft tip',
+    parentAssembly: 'Overhead Agitator Assembly',
+    mounting: 'Mounted inside mixing vessel bottom zone (Y = 518 mm); 4 blades at 45°',
+    dimensionStatus: 'PROVISIONAL',
+    note: 'Proposed Ø40 mm 4-blade 45° geometry pending mixing torque & flow validation.',
   },
   'rpm-sensor': {
     manufacturer: 'Industrial Standard',
@@ -238,7 +321,7 @@ export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
     heightMm: 60,
     diameterMm: 12,
     mounting: 'Frame bracket adjacent to shaft collar target (Y = 736 mm)',
-    dimensionStatus: 'Provisional',
+    dimensionStatus: 'UNKNOWN',
   },
   'conductivity-probe-1': {
     manufacturer: 'Pending Selection',
@@ -246,7 +329,7 @@ export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
     heightMm: 122,
     diameterMm: 12,
     mounting: 'Vertical lid port in upper tank zone (radial offset 50 mm; clears 40 mm impeller radius)',
-    dimensionStatus: 'Provisional',
+    dimensionStatus: 'UNKNOWN',
   },
   'conductivity-probe-2': {
     manufacturer: 'Pending Selection',
@@ -254,7 +337,7 @@ export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
     heightMm: 215,
     diameterMm: 12,
     mounting: 'Vertical lid port in lower tank zone (radial offset 58 mm; clears impeller & wall)',
-    dimensionStatus: 'Provisional',
+    dimensionStatus: 'UNKNOWN',
   },
   'ec-interface-1': {
     manufacturer: 'Prototype Circuit',
@@ -263,7 +346,7 @@ export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
     widthMm: 52,
     heightMm: 70,
     mounting: 'DIN Rail #2 inside electrical enclosure (Y = 810 mm)',
-    dimensionStatus: 'Provisional',
+    dimensionStatus: 'PROVISIONAL',
   },
   'ec-interface-2': {
     manufacturer: 'Prototype Circuit',
@@ -272,7 +355,7 @@ export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
     widthMm: 52,
     heightMm: 70,
     mounting: 'DIN Rail #2 inside electrical enclosure (Y = 810 mm)',
-    dimensionStatus: 'Provisional',
+    dimensionStatus: 'PROVISIONAL',
   },
   'temp-sensor': {
     manufacturer: 'Industrial Standard',
@@ -280,7 +363,7 @@ export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
     heightMm: 210,
     diameterMm: 8.5,
     mounting: 'Vertical lid port immersed into mixing liquid clear of impeller sweep',
-    dimensionStatus: 'Provisional',
+    dimensionStatus: 'UNKNOWN',
   },
   'max31865-rtd': {
     manufacturer: 'Analog Devices (Generic Breakout/DIN)',
@@ -289,7 +372,7 @@ export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
     widthMm: 52,
     heightMm: 70,
     mounting: 'DIN Rail #2 inside electrical enclosure (Y = 810 mm)',
-    dimensionStatus: 'Provisional',
+    dimensionStatus: 'PROVISIONAL',
   },
   'discharge-pipe': {
     manufacturer: 'Chemical Fluid Line',
@@ -297,7 +380,7 @@ export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
     lengthMm: 330,
     diameterMm: '12 mm OD (Provisional)',
     mounting: 'Drops through vessel support bridge slot to NC valve and overhead nozzle',
-    dimensionStatus: 'Proposed',
+    dimensionStatus: 'PROVISIONAL',
   },
   'discharge-valve': {
     manufacturer: 'Industrial Standard',
@@ -306,7 +389,7 @@ export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
     widthMm: 30,
     heightMm: 52,
     mounting: 'Inline bracket at X = -50 mm, Y = 376 mm, Z = -15 mm',
-    dimensionStatus: 'Provisional',
+    dimensionStatus: 'PROVISIONAL',
   },
   'filling-nozzle': {
     manufacturer: 'Custom / Industrial Nozzle',
@@ -316,7 +399,7 @@ export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
     heightMm: 34,
     diameterMm: 24,
     mounting: 'Cantilevered over conveyor center (X = -50 mm, Z = +195 mm; tip Y = 324 mm)',
-    dimensionStatus: 'Proposed',
+    dimensionStatus: 'PROVISIONAL',
   },
   'conveyor-belt': {
     manufacturer: 'Laboratory / Compact Automation Unit',
@@ -326,7 +409,7 @@ export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
     heightMm: 180,
     diameterMm: '40 mm (drive & idle rollers)',
     mounting: '2 metallic floor support legs; green belt deck height 180 mm; + 210 mm downstream collection tray',
-    dimensionStatus: 'Provisional',
+    dimensionStatus: 'PROVISIONAL',
     note: 'Configurable geometry: 500 L × 120 W × Ø40 roller × 180 deck mm. 4–5 bottles fit on 500 mm belt; 210 mm tray completes 5–6 stage.',
   },
   'conveyor-motor': {
@@ -337,7 +420,7 @@ export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
     heightMm: 52,
     diameterMm: '52 mm barrel',
     mounting: 'Left drive end lower plate; drives lower pulley & external toothed timing belt to roller pulley',
-    dimensionStatus: 'Provisional',
+    dimensionStatus: 'UNKNOWN',
   },
   'pneumatic-cylinder': {
     manufacturer: 'Pneumatic Standard',
@@ -347,7 +430,7 @@ export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
     heightMm: 34,
     diameterMm: '32 mm barrel (Provisional)',
     mounting: 'Rear conveyor stanchion at filling station (X = -15 mm, Y = 212 mm)',
-    dimensionStatus: 'Provisional',
+    dimensionStatus: 'UNKNOWN',
   },
   'stopper-gate': {
     manufacturer: 'Custom Fabricated',
@@ -356,7 +439,7 @@ export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
     widthMm: 28,
     heightMm: 32,
     mounting: 'Fixed directly to piston rod end; sweeps across belt centerline at X = -15 mm',
-    dimensionStatus: 'Proposed',
+    dimensionStatus: 'PROVISIONAL',
   },
   'solenoid-valve-5-2': {
     manufacturer: 'Pneumatic Standard',
@@ -365,7 +448,7 @@ export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
     widthMm: 24,
     heightMm: 24,
     mounting: 'Lower pneumatic rail beneath conveyor (X = -115 mm, Y = 95 mm, Z = +70 mm)',
-    dimensionStatus: 'Provisional',
+    dimensionStatus: 'PROVISIONAL',
   },
   'frl-unit': {
     manufacturer: 'Pneumatic Standard',
@@ -374,7 +457,7 @@ export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
     widthMm: 48,
     heightMm: 75,
     mounting: 'Lower pneumatic rail beneath conveyor (X = -225 mm, Y = 95 mm, Z = +70 mm)',
-    dimensionStatus: 'Provisional',
+    dimensionStatus: 'PROVISIONAL',
   },
   'flow-control-valves': {
     manufacturer: 'Pneumatic Standard',
@@ -383,7 +466,7 @@ export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
     widthMm: 12,
     heightMm: 22,
     mounting: 'Threaded directly into extend/retract cylinder ports',
-    dimensionStatus: 'Provisional',
+    dimensionStatus: 'PROVISIONAL',
   },
   'cylinder-position-sensors': {
     manufacturer: 'Pneumatic Standard',
@@ -392,7 +475,7 @@ export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
     widthMm: 9,
     heightMm: 10,
     mounting: 'Clamped at stroke ends on pneumatic cylinder body',
-    dimensionStatus: 'Provisional',
+    dimensionStatus: 'PROVISIONAL',
   },
   'photoelectric-sensor': {
     manufacturer: 'Industrial Optical Standard',
@@ -402,7 +485,7 @@ export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
     heightMm: 36,
     diameterMm: '13–18 mm threaded barrel',
     mounting: 'Front extrusion rail at -135, 0, +155 mm via individual angled metallic brackets',
-    dimensionStatus: 'Provisional',
+    dimensionStatus: 'UNKNOWN',
   },
   containers: {
     manufacturer: 'Packaging Standard',
@@ -411,17 +494,18 @@ export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
     diameterMm: 67,
     capacity: '~250–270 mL nominal (220 g target fill)',
     mounting: 'Guided on 500 mm belt + downstream 210 mm stainless collection tray',
-    dimensionStatus: 'Provisional',
+    dimensionStatus: 'PROVISIONAL',
     note: 'At Ø 67 mm + 16 mm sensor clearance, 500 mm belt fits 4–5 tight; 210 mm tray ensures clean 5–6 bottle staging.',
   },
   'electrical-enclosure': {
     manufacturer: 'Custom / Sheet-Metal Enclosure',
-    modelNumber: 'Gasketed Control Cabinet + Fixed Lower Apron',
-    lengthMm: 360,
-    widthMm: 310,
-    heightMm: 960,
-    mounting: 'Bolted in right skid bay (X = +105..+465 mm, Y = 115..1075 mm)',
-    dimensionStatus: 'Proposed',
+    modelNumber: 'Compact Gasketed Steel Control Cabinet (-37% Volume)',
+    lengthMm: MACHINE_ENVELOPE.cabinetEnvelopeMm.width,
+    widthMm: MACHINE_ENVELOPE.cabinetEnvelopeMm.depth,
+    heightMm: MACHINE_ENVELOPE.cabinetEnvelopeMm.height,
+    mounting: 'Right tower bay (X = +100..+400 mm, Y = 215..1075 mm, Z = -270..-10 mm — 145 mm behind bottle tray)',
+    dimensionStatus: 'PROVISIONAL',
+    note: 'Minimized from 360×310×960 mm to 300×260×860 mm while retaining ≥92 mm below / >117 mm above MR-JET-20G & 114 mm HMI rear clearance.',
   },
   'mitsubishi-plc': {
     manufacturer: 'Mitsubishi Electric',
@@ -430,18 +514,21 @@ export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
     widthMm: 83,
     heightMm: 90,
     mounting: 'Top DIN Rail #1 inside cabinet (Y = 960 mm)',
-    dimensionStatus: 'Verified',
+    dimensionStatus: 'VERIFIED',
     note: 'Manufacturer datasheet physical dimensions: 150 W × 90 H × 83 D mm.',
   },
-  'mxf100-pac': {
-    manufacturer: 'Mitsubishi Electric',
-    modelNumber: 'MXF100-16-N32 (MELSEC MX-F Controller)',
-    lengthMm: 91,
-    widthMm: 105,
-    heightMm: 90,
-    mounting: 'DIN Rail #3 inside cabinet (Y = 640 mm) — Provisional necessity status',
-    dimensionStatus: 'Verified',
-    note: 'External housing dimensions 91 W × 90 H × 105 D mm verified; inclusion in FERTI-TWIN remains PROVISIONAL (necessity not independently validated).',
+  'safety-relay': {
+    manufacturer: 'Pending Selection',
+    modelNumber: 'Dual-Channel Emergency-Stop Safety Relay Module',
+    lengthMm: 36,
+    widthMm: 58,
+    heightMm: 78,
+    material: 'Flame-Retardant DIN Rail Safety Relay Housing',
+    mountingMethod: '35 mm DIN Rail #3 left slot beside Interposing Relays & Contactor',
+    parentAssembly: 'Assembly A — Compact Dry Cabinet (300×260×860 mm)',
+    mounting: 'DIN Rail #3 inside compact cabinet (X = +138, Y = 640 mm, Z = -225 mm)',
+    dimensionStatus: 'UNKNOWN',
+    note: 'Retained per electrical safety requirement replacing unvalidated provisional MXF100 slot; exact safety category/model pending verification.',
   },
   'esp32-sensor-node': {
     manufacturer: 'Espressif / Custom Carrier',
@@ -450,7 +537,7 @@ export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
     widthMm: 64,
     heightMm: 86,
     mounting: 'Top DIN Rail #1 inside cabinet (Y = 960 mm)',
-    dimensionStatus: 'Provisional',
+    dimensionStatus: 'PROVISIONAL',
   },
   'mitsubishi-hmi': {
     manufacturer: 'Mitsubishi Electric',
@@ -458,8 +545,11 @@ export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
     lengthMm: 206,
     widthMm: 50,
     heightMm: 155,
-    mounting: 'Front hinged door cutout 191 × 137 mm at Y = 870 mm (unobstructed)',
-    dimensionStatus: 'Verified',
+    material: 'Industrial Polycarbonate Bezel (IP65F Front)',
+    mountingMethod: 'Panel cutout (191 × 137 mm) on 12° inclined operator bezel pod with rear bend clearance',
+    parentAssembly: 'Assembly A — Control Cabinet Front Door',
+    mounting: 'Ergonomic inclined bezel cutout 191 × 137 mm at Y = 870 mm (>80 mm rear connector bend space)',
+    dimensionStatus: 'VERIFIED',
     note: 'Manufacturer datasheet external: 206 W × 155 H × 50 D mm; panel cutout 191 × 137 mm.',
   },
   'mr-jet-20g': {
@@ -468,9 +558,25 @@ export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
     lengthMm: 40,
     widthMm: 205,
     heightMm: 196,
-    mounting: 'Vertical panel-mounted in right servo bay (X = +420, Y = 690 mm) with >125 mm top/bottom vent & cable clearance',
-    dimensionStatus: 'Verified',
-    note: 'Manufacturer body dimensions: 40 W × 196 H × 205 D mm (~0.8 kg); 200–240 V AC class.',
+    material: 'Polymer Housing + Extruded Aluminum Rear Heatsink',
+    mountingMethod: 'Vertical panel screw-mount inside dry right bay',
+    parentAssembly: 'Assembly A — Compact Dry Cabinet (300×260×860 mm)',
+    mounting: 'Right bay (X = +358, Y = 640 mm, Z = -156 mm) with >117 mm top & 92 mm bottom clearance (exceeds ≥70 mm wiring spec)',
+    dimensionStatus: 'VERIFIED',
+    note: 'Manufacturer body dimensions: 40 W × 196 H × 205 D mm; allow ≥70 mm top/bottom wiring clearance.',
+  },
+  'servo-junction-block': {
+    manufacturer: 'Supplied Mitsubishi Accessory',
+    modelNumber: 'Servo Junction Terminal Block (63 × 60 mm Front Outline)',
+    lengthMm: 63,
+    widthMm: 48,
+    heightMm: 60,
+    material: 'Flame-Retardant Din/Panel Terminal Block Housing',
+    mountingMethod: 'DIN / sub-plate mounted inside dry cabinet directly below MR-JET-20G',
+    parentAssembly: 'Assembly A — Dry Electrical Enclosure (DIN Rail #4)',
+    mounting: 'DIN Rail #4 right bay (X = +354, Y = 420 mm) interfacing 2 m CN2/U-V-W/PE servo harness',
+    dimensionStatus: 'VERIFIED',
+    note: 'Exact supplied 63 × 60 mm front outline.',
   },
   'smps-24v': {
     manufacturer: 'Pending Selection',
@@ -478,8 +584,11 @@ export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
     lengthMm: 54,
     widthMm: 60,
     heightMm: 102,
-    mounting: 'DIN Rail #4 center (X = +268, Y = 440 mm)',
-    dimensionStatus: 'Provisional',
+    material: 'Perforated Aluminum / Steel DIN Housing',
+    mountingMethod: '35 mm DIN Rail #4 snap mount',
+    parentAssembly: 'Assembly A — Compact Dry Cabinet (300×260×860 mm)',
+    mounting: 'DIN Rail #4 center-left (X = +236, Y = 440 mm)',
+    dimensionStatus: 'UNKNOWN',
   },
   'interposing-relays': {
     manufacturer: 'Industrial Standard',
@@ -488,7 +597,7 @@ export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
     widthMm: 52,
     heightMm: 78,
     mounting: 'DIN Rail #3 center-left (Y = 640 mm)',
-    dimensionStatus: 'Provisional',
+    dimensionStatus: 'UNKNOWN',
   },
   'motor-contactor': {
     manufacturer: 'Industrial Standard',
@@ -497,7 +606,7 @@ export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
     widthMm: 62,
     heightMm: 84,
     mounting: 'DIN Rail #3 center (Y = 640 mm)',
-    dimensionStatus: 'Provisional',
+    dimensionStatus: 'UNKNOWN',
   },
   'overload-protection': {
     manufacturer: 'Industrial Standard',
@@ -506,25 +615,31 @@ export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
     widthMm: 58,
     heightMm: 78,
     mounting: 'DIN Rail #3 paired beside contactor (Y = 640 mm)',
-    dimensionStatus: 'Provisional',
+    dimensionStatus: 'UNKNOWN',
   },
   'mcbs-fuses': {
     manufacturer: 'Selected Preliminary Spec',
     modelNumber: '6 A / 16 A Branch MCBs + RCCB + Fuses',
-    lengthMm: 84,
+    lengthMm: 80,
     widthMm: 56,
     heightMm: 80,
-    mounting: 'DIN Rail #4 left side (X = +175, Y = 440 mm) — subject to load calc',
-    dimensionStatus: 'Provisional',
+    material: 'DIN Rail Molded Breaker Modules',
+    mountingMethod: '35 mm DIN Rail #4 snap mount',
+    parentAssembly: 'Assembly A — Compact Dry Cabinet (300×260×860 mm)',
+    mounting: 'DIN Rail #4 left side (X = +162, Y = 440 mm) — subject to load calc',
+    dimensionStatus: 'PROVISIONAL',
   },
   'terminal-blocks': {
     manufacturer: 'Industrial Standard',
     modelNumber: 'Segregated DIN Terminal Bank + PE Busbar',
-    lengthMm: 90,
+    lengthMm: 68,
     widthMm: 44,
     heightMm: 52,
-    mounting: 'DIN Rail #4 right side (X = +372, Y = 440 mm) + brass PE bar (Y = 245 mm)',
-    dimensionStatus: 'Provisional',
+    material: 'Polyamide Terminal Housings + Copper Contacts + Brass PE Bar',
+    mountingMethod: '35 mm DIN Rail #4 + chassis earth standoff',
+    parentAssembly: 'Assembly A — Compact Dry Cabinet (300×260×860 mm)',
+    mounting: 'DIN Rail #4 center-right (X = +308, Y = 440 mm) + brass PE bar (Y = 245 mm)',
+    dimensionStatus: 'PROVISIONAL',
   },
   'rs485-interface': {
     manufacturer: 'Prototype Comms Module',
@@ -533,7 +648,7 @@ export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
     widthMm: 30,
     heightMm: 24,
     mounting: 'Between DIN Rails #1 & #2 (Y = 892 mm)',
-    dimensionStatus: 'Provisional',
+    dimensionStatus: 'PROVISIONAL',
   },
   'ethernet-comms': {
     manufacturer: 'Industrial Network Standard',
@@ -542,6 +657,52 @@ export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = {
     widthMm: 62,
     heightMm: 82,
     mounting: 'Top DIN Rail #1 right side (Y = 960 mm)',
-    dimensionStatus: 'Provisional',
+    dimensionStatus: 'PROVISIONAL',
   },
 };
+
+export const COMPONENT_DIMENSIONS: Record<string, ComponentDimensionSpec> = Object.fromEntries(
+  Object.entries(RAW_COMPONENT_DIMENSIONS).map(([id, spec]) => [
+    id,
+    {
+      ...spec,
+      material:
+        spec.material ??
+        (spec.manufacturer.includes('Mitsubishi')
+          ? 'Industrial Polymer / Die-Cast Alloy Enclosure'
+          : spec.manufacturer.includes('Stainless') || id.includes('probe') || id.includes('temp')
+          ? 'SS316 / Industrial Sensor Housing'
+          : 'Industrial Metal / Polymer'),
+      mountingMethod: spec.mountingMethod ?? 'Bolted / Bracket / DIN Rail Mount',
+      parentAssembly:
+        spec.parentAssembly ??
+        (id.startsWith('conveyor') ||
+        id.includes('pneumatic') ||
+        id.includes('frl') ||
+        id.includes('stopper') ||
+        id.includes('cylinder') ||
+        id.includes('solenoid-valve-5-2') ||
+        id.includes('flow-control') ||
+        id === 'photoelectric-sensor' ||
+        id === 'containers'
+          ? 'Assembly A — Lower Main Chassis (Conveyor Section)'
+          : id.includes('hx711') ||
+            id.includes('ec-interface') ||
+            id.includes('max31865') ||
+            id.includes('esp32') ||
+            id.includes('plc') ||
+            id.includes('pac') ||
+            id.includes('relays') ||
+            id.includes('contactor') ||
+            id.includes('overload') ||
+            id.includes('rs485') ||
+            id.includes('ethernet')
+          ? 'Assembly A — Dry Electrical Enclosure'
+          : 'Assembly A — Lower Main Chassis'),
+      configurable:
+        spec.configurable ??
+        (id === 'conveyor-belt' || id === 'containers' || id === 'tank-a' || id === 'tank-b'),
+    },
+  ])
+);
+export const CONVEYOR_SPEC_SUMMARY = DEFAULT_CONVEYOR_CONFIG;

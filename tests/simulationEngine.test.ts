@@ -15,9 +15,17 @@ import { calculateMixtureColor } from '../src/utils/liquidColorMixing.ts';
 import { PROCESS_STAGES } from '../src/data/processStages.ts';
 import {
   DEFAULT_CONVEYOR_CONFIG,
+  DEFAULT_TANK_CONFIG,
   MACHINE_ENVELOPE,
   MIXER_SERVO_SPEC,
+  MS_FRAME_SPEC,
 } from '../src/config/machineConfig.ts';
+import {
+  DIMENSION_SCHEDULES_SUMMARY,
+  FRAME_CUT_LIST,
+  PLATE_AND_FASTENER_SCHEDULE,
+  PRELIMINARY_FABRICATION_CHECKLIST,
+} from '../src/data/structuralModules.ts';
 import {
   computeConveyorKinematics,
   isBottleWithinSensorRange,
@@ -54,11 +62,11 @@ test('full 3:2 mass-based KNO3+MKP sequence completes with pneumatic gating & co
   let sim = startSimulation(createInitialSimulationState());
   assert.equal(PROCESS_STAGES[sim.stageIndex].id, 'fill-a');
 
-  // Stage 2: FILL A midpoint -> Pump A & Dosing Valve A active, Tank A dropping, Blue liquid
+  // Stage 2: FILL A midpoint -> Gravity Dosing Valve A open, no dosing pumps, Tank A dropping, Blue liquid
   for (let i = 0; i < 21; i++) sim = advanceSimulation(sim, 0.1);
   let t = computeTelemetrySnapshot(sim);
   assert.equal(t.stage.id, 'fill-a');
-  assert.equal(t.pumpAActive, true);
+  assert.equal(t.pumpAActive, false);
   assert.equal(t.dosingValveAOpen, true);
   assert.equal(t.pumpBActive, false);
   assert.equal(t.vesselUnifiedColor, '#2563EB');
@@ -71,7 +79,7 @@ test('full 3:2 mass-based KNO3+MKP sequence completes with pneumatic gating & co
   assert.equal(PROCESS_STAGES[sim.stageIndex].id, 'fill-b');
   for (let i = 0; i < 21; i++) sim = advanceSimulation(sim, 0.1);
   t = computeTelemetrySnapshot(sim);
-  assert.equal(t.pumpBActive, true);
+  assert.equal(t.pumpBActive, false);
   assert.equal(t.dosingValveBOpen, true);
   assert.equal(t.plcCalculatedTargetBG, 200);
   assert.equal(t.isSeparatedIngredients, true);
@@ -141,16 +149,19 @@ test('PLC compensates Target B proportionally during slow-dosing-a anomaly and r
   assert.ok(t.intelligence.activeAlarms.length >= 1);
 });
 
-test('pausing stops all active pumps, agitator, heater, valve, and conveyor contactor', () => {
+test('pausing stops all active dosing valves, agitator, heater, valve, and conveyor contactor', () => {
   let sim = startSimulation(createInitialSimulationState());
   for (let i = 0; i < 15; i++) sim = advanceSimulation(sim, 0.1);
   const running = computeTelemetrySnapshot(sim);
-  assert.equal(running.pumpAActive, true);
+  assert.equal(running.dosingValveAOpen, true);
+  assert.equal(running.pumpAActive, false);
 
   sim = pauseSimulation(sim);
   const paused = computeTelemetrySnapshot(sim);
   assert.equal(paused.machineStatus, 'PAUSED');
   assert.equal(paused.pumpAActive, false);
+  assert.equal(paused.dosingValveAOpen, false);
+  assert.equal(paused.dosingValveBOpen, false);
   assert.equal(paused.mixerActive, false);
   assert.equal(paused.heaterActive, false);
   assert.equal(paused.solenoidOpen, false);
@@ -202,12 +213,12 @@ test('ec-non-uniformity and temp-deviation scenarios flag correct Digital Twin a
 });
 
 test('dosing pause & settling captures stable weight before Target B; mixing marks live load cell vibration-affected', () => {
-  // Check settling window in FILL A (p = 0.82 -> pump paused while fluid settles)
+  // Check settling window in FILL A (p = 0.82 -> gravity valve closes while fluid settles)
   let sim = startSimulation(createInitialSimulationState());
   sim = { ...sim, stageIndex: 0, stageProgress: 0.82 };
   let t = computeTelemetrySnapshot(sim);
-  assert.equal(t.pumpAActive, false, 'Pump A must pause during settling window');
-  assert.equal(t.dosingValveAOpen, false);
+  assert.equal(t.pumpAActive, false);
+  assert.equal(t.dosingValveAOpen, false, 'Gravity Dosing Valve A must close during settling window');
   assert.equal(t.isDosingSettling, true);
   assert.equal(t.weightStabilityState, 'SETTLING');
   assert.equal(t.actualMassAG, 300);
@@ -227,15 +238,18 @@ test('dosing pause & settling captures stable weight before Target B; mixing mar
   assert.equal(t.capturedBatchMassG, 500);
 });
 
-test('compact machine envelope stays <= 1150 mm target and <= 1219.2 mm limit', () => {
-  assert.equal(MACHINE_ENVELOPE.targetLengthMm, 1000);
-  assert.equal(MACHINE_ENVELOPE.targetWidthMm, 600);
-  assert.equal(MACHINE_ENVELOPE.targetHeightMm, 1150);
-  assert.equal(MACHINE_ENVELOPE.absoluteMaxHeightMm, 1219.2);
+test('compact machine envelope reduces overall width to 730 mm and shrinks cabinet while staying <= 1219.2 mm limit', () => {
+  assert.equal(MACHINE_ENVELOPE.targetLengthMm, 760);
+  assert.equal(MACHINE_ENVELOPE.targetWidthMm, 575);
+  assert.equal(MACHINE_ENVELOPE.targetHeightMm, 1219);
+  assert.equal(MACHINE_ENVELOPE.absoluteMaxHeightMm, 1219);
+  assert.equal(MACHINE_ENVELOPE.msFrameLengthMm, 640);
+  assert.deepEqual(MACHINE_ENVELOPE.cabinetEnvelopeMm, { width: 300, depth: 260, height: 860 });
   assert.ok(MACHINE_ENVELOPE.actualLengthMm <= MACHINE_ENVELOPE.targetLengthMm);
   assert.ok(MACHINE_ENVELOPE.actualWidthMm <= MACHINE_ENVELOPE.targetWidthMm);
+  assert.ok(MACHINE_ENVELOPE.lowerChassisHeightMm <= 1150);
   assert.ok(MACHINE_ENVELOPE.actualHeightMm <= MACHINE_ENVELOPE.targetHeightMm);
-  assert.ok(MACHINE_ENVELOPE.actualHeightMm <= MACHINE_ENVELOPE.absoluteMaxHeightMm);
+  assert.ok(MACHINE_ENVELOPE.actualHeightMm <= 1219.2);
 });
 
 test('500 mm laboratory conveyor pulley kinematics and sensor detection range calculate accurately', () => {
@@ -283,4 +297,36 @@ test('HG-KNS23 & MR-JET-20G direct 1:1 servo mixer supports configurable 50–40
   assert.equal(mixSnap.servoDriveReady, true);
   assert.equal(mixSnap.servoCommLink, 'CC-Link IE Field Basic');
   assert.ok(mixSnap.servoTorquePct > 0);
+});
+
+test('portable modular MS frame, single load cell, Ø40 45° impeller, 63x60 servo block & configurable tank dims', () => {
+  assert.equal(MS_FRAME_SPEC.tubeSectionMm.width, 30);
+  assert.equal(MS_FRAME_SPEC.tubeSectionMm.depth, 30);
+  assert.equal(MS_FRAME_SPEC.tubeSectionMm.wallThickness, 2);
+  assert.equal(MIXER_SERVO_SPEC.impellerProposed.diameterMm, 40);
+  assert.equal(MIXER_SERVO_SPEC.impellerProposed.blades, 4);
+  assert.equal(MIXER_SERVO_SPEC.impellerProposed.inclinationDeg, 45);
+  assert.equal(MIXER_SERVO_SPEC.servoJunctionBlockMm.width, 63);
+  assert.equal(MIXER_SERVO_SPEC.servoJunctionBlockMm.height, 60);
+  assert.equal(MIXER_SERVO_SPEC.driveBodyMm.topBottomWiringClearanceMm, 70);
+
+  assert.equal(DIMENSION_SCHEDULES_SUMMARY.length, 6);
+  assert.equal(MS_FRAME_SPEC.longestIndividualMemberMm, 1030);
+  assert.ok(FRAME_CUT_LIST.length >= 11);
+  assert.ok(PLATE_AND_FASTENER_SCHEDULE.some((p) => p.itemNo === 'PF-01' && p.partName.includes('Horizontal Separation')));
+  assert.ok(PLATE_AND_FASTENER_SCHEDULE.some((p) => p.itemNo === 'PF-02' && p.partName.includes('Pin')));
+  assert.ok(PRELIMINARY_FABRICATION_CHECKLIST.some((c) => c.category === 'Structural Math' && c.status === 'Not Yet Performed'));
+
+  // Configurable tank capacity scales tank drawdown proportionally
+  const stdCap = computeTelemetrySnapshot(
+    jumpSimulationToStage(createInitialSimulationState(), 2),
+    DEFAULT_CONVEYOR_CONFIG,
+    DEFAULT_TANK_CONFIG
+  );
+  const largerCap = computeTelemetrySnapshot(
+    jumpSimulationToStage(createInitialSimulationState(), 2),
+    DEFAULT_CONVEYOR_CONFIG,
+    { ...DEFAULT_TANK_CONFIG, capacityLiters: 3.0 }
+  );
+  assert.ok(largerCap.tankALevel > stdCap.tankALevel);
 });

@@ -5,6 +5,7 @@ import { ComponentModel, ComponentInteractionProps } from '../ComponentModel';
 import { TelemetrySnapshot } from '../../hooks/useMachineAnimation';
 import { FlowArrow } from './FlowArrows';
 import { getMeniscusHighlightColor } from '../../utils/liquidColorMixing';
+import { MACHINE_LAYOUT } from '../../config/machineConfig';
 
 interface DosingAssemblyProps {
   interaction: ComponentInteractionProps;
@@ -16,117 +17,86 @@ function makeTubeGeom(pts: [number, number, number][], radius = 0.0046): THREE.T
     pts.map((p) => new THREE.Vector3(...p)),
     false,
     'catmullrom',
-    0.22
+    0.15
   );
-  return new THREE.TubeGeometry(curve, 44, radius, 12, false);
+  return new THREE.TubeGeometry(curve, 32, radius, 12, false);
 }
 
 /**
- * Rear Upper Storage & Mid Peristaltic Dosing Section inside 1000 x 600 x 1150 mm envelope:
- * - Two ~2 L nominal Ingredient Tanks (Ø 114 x 215 mm body + cap = 248 mm total) on Y = 732 mm shelf
- * - Two independent 24 V DC peristaltic pumps directly beneath on Y = 447 mm shelf
- * - Independent tubing paths A and B feeding mixing vessel lid at X = -50 mm
+ * Gravity-Fed Ingredient Storage & NC Solenoid Valve Dosing System (Centered Directly Above Mixing Vessel):
+ * - Two ~2 L nominal translucent HDPE tanks side-by-side atop Assembly B flat platform (Y = 1002 mm)
+ * - ZERO peristaltic pumps — gravity head feeds two low-pressure NC 24 V DC solenoid valves
+ * - Valves A & B accessible on front under-platform rail (Y = 912 mm, Z = -68 mm) completely clear of HG-KNS23 servo
+ * - Short vertical downhill lines enter mixing vessel lid at [-0.084, 0.695, -0.070] and [-0.016, 0.695, -0.070]
  */
 export const DosingAssembly: React.FC<DosingAssemblyProps> = ({ interaction, telemetry }) => {
-  const rotorARef = useRef<THREE.Group>(null);
-  const rotorBRef = useRef<THREE.Group>(null);
-  const tubeASuctionLiquidRef = useRef<THREE.MeshStandardMaterial>(null);
-  const tubeADeliveryLiquidRef = useRef<THREE.MeshStandardMaterial>(null);
-  const tubeBSuctionLiquidRef = useRef<THREE.MeshStandardMaterial>(null);
-  const tubeBDeliveryLiquidRef = useRef<THREE.MeshStandardMaterial>(null);
+  const tubeADownLiquidRef = useRef<THREE.MeshStandardMaterial>(null);
+  const tubeBDownLiquidRef = useRef<THREE.MeshStandardMaterial>(null);
 
-  // ~2 L nominal cylinder (inner ~Ø 108 x 215 mm ≈ 1.97 L working / 2 L bottle)
-  const tankH = 0.215;
-  const tankR = 0.056;
-  const tankY = 0.732;
+  const tankH = telemetry.tankConfig.heightMm / 1000;
+  const tankR = telemetry.tankConfig.diameterMm / 2000;
+  const tankY = MACHINE_LAYOUT.tanksBaseY; // 1.002 m
+  const valveY = MACHINE_LAYOUT.valveY; // 0.912 m
+  const tz = MACHINE_LAYOUT.tanksZ; // -0.135 m
+  const vz = MACHINE_LAYOUT.valveZ; // -0.068 m
 
-  const tankAPos: [number, number, number] = [-0.395, tankY, -0.155];
-  const tankBPos: [number, number, number] = [-0.275, tankY, -0.115];
+  const tankAPos: [number, number, number] = [MACHINE_LAYOUT.tankAX, tankY, tz];
+  const tankBPos: [number, number, number] = [MACHINE_LAYOUT.tankBX, tankY, tz];
+  const vax = MACHINE_LAYOUT.valveAX; // -0.112 m
+  const vbx = MACHINE_LAYOUT.valveBX; // +0.012 m
 
-  const lineAPointsSuction: [number, number, number][] = useMemo(
+  // Short downhill vertical Line A: Tank A front bulkhead (-0.122, 0.996, -0.095) -> Valve A (-0.112, 0.912, -0.068) -> Lid Port A (-0.084, 0.695, -0.070)
+  const lineAPointsFeed: [number, number, number][] = useMemo(
     () => [
-      [-0.395, 0.720, -0.155],
-      [-0.415, 0.610, -0.125],
-      [-0.435, 0.540, -0.095],
-      [-0.435, 0.505, -0.095],
+      [MACHINE_LAYOUT.tankAX, 0.996, -0.095],
+      [vax, 0.952, -0.074],
+      [vax, 0.928, vz],
+      [vax, 0.892, vz],
+      [-0.092, 0.785, -0.070],
+      [-0.084, 0.695, -0.070],
     ],
-    []
+    [vax, vz]
   );
 
-  const lineAPointsDelivery: [number, number, number][] = useMemo(
+  // Short downhill vertical Line B: Tank B front bulkhead (+0.022, 0.996, -0.095) -> Valve B (+0.012, 0.912, -0.068) -> Lid Port B (-0.016, 0.695, -0.070)
+  const lineBPointsFeed: [number, number, number][] = useMemo(
     () => [
-      [-0.355, 0.505, -0.095],
-      [-0.335, 0.505, -0.095],
-      [-0.320, 0.595, -0.205],
-      [-0.220, 0.745, -0.205],
-      [-0.105, 0.745, -0.170],
-      [-0.105, 0.695, -0.170],
+      [MACHINE_LAYOUT.tankBX, 0.996, -0.095],
+      [vbx, 0.952, -0.074],
+      [vbx, 0.928, vz],
+      [vbx, 0.892, vz],
+      [-0.008, 0.785, -0.070],
+      [-0.016, 0.695, -0.070],
     ],
-    []
+    [vbx, vz]
   );
 
-  const lineBPointsSuction: [number, number, number][] = useMemo(
-    () => [
-      [-0.275, 0.720, -0.115],
-      [-0.295, 0.610, -0.095],
-      [-0.315, 0.540, -0.075],
-      [-0.315, 0.505, -0.075],
-    ],
-    []
-  );
+  const tubeAOuter = useMemo(() => makeTubeGeom(lineAPointsFeed, 0.0052), [lineAPointsFeed]);
+  const tubeACore = useMemo(() => makeTubeGeom(lineAPointsFeed, 0.0034), [lineAPointsFeed]);
+  const tubeBOuter = useMemo(() => makeTubeGeom(lineBPointsFeed, 0.0052), [lineBPointsFeed]);
+  const tubeBCore = useMemo(() => makeTubeGeom(lineBPointsFeed, 0.0034), [lineBPointsFeed]);
 
-  const lineBPointsDelivery: [number, number, number][] = useMemo(
-    () => [
-      [-0.235, 0.505, -0.075],
-      [-0.215, 0.505, -0.075],
-      [-0.185, 0.605, -0.085],
-      [-0.135, 0.735, -0.105],
-      [-0.108, 0.735, -0.105],
-      [-0.108, 0.695, -0.105],
-    ],
-    []
-  );
-
-  const tubeASuctionOuter = useMemo(() => makeTubeGeom(lineAPointsSuction, 0.0050), [lineAPointsSuction]);
-  const tubeADeliveryOuter = useMemo(() => makeTubeGeom(lineAPointsDelivery, 0.0050), [lineAPointsDelivery]);
-  const tubeBSuctionOuter = useMemo(() => makeTubeGeom(lineBPointsSuction, 0.0050), [lineBPointsSuction]);
-  const tubeBDeliveryOuter = useMemo(() => makeTubeGeom(lineBPointsDelivery, 0.0050), [lineBPointsDelivery]);
-
-  const tubeASuctionCore = useMemo(() => makeTubeGeom(lineAPointsSuction, 0.0033), [lineAPointsSuction]);
-  const tubeADeliveryCore = useMemo(() => makeTubeGeom(lineAPointsDelivery, 0.0033), [lineAPointsDelivery]);
-  const tubeBSuctionCore = useMemo(() => makeTubeGeom(lineBPointsSuction, 0.0033), [lineBPointsSuction]);
-  const tubeBDeliveryCore = useMemo(() => makeTubeGeom(lineBPointsDelivery, 0.0033), [lineBPointsDelivery]);
-
-  useFrame((state, delta) => {
-    if (rotorARef.current && telemetry.pumpAActive) {
-      rotorARef.current.rotation.z -= delta * 5.2;
-    }
-    if (rotorBRef.current && telemetry.pumpBActive) {
-      rotorBRef.current.rotation.z -= delta * 5.2;
-    }
-
+  useFrame((state) => {
     const pulse = 0.42 + 0.32 * Math.sin(state.clock.elapsedTime * 9);
-    const applyTubePulse = (
+    const applyFlow = (
       mat: THREE.MeshStandardMaterial | null,
       active: boolean,
-      colorHex: string,
-      alwaysPrimed: boolean
+      colorHex: string
     ) => {
       if (!mat) return;
       mat.color.set(colorHex);
       mat.emissive.set(active ? colorHex : '#000000');
       mat.emissiveIntensity = active ? pulse : 0;
-      mat.opacity = active ? 0.96 : alwaysPrimed ? 0.45 : 0.14;
+      mat.opacity = active ? 0.95 : 0.25;
     };
 
-    applyTubePulse(tubeASuctionLiquidRef.current, telemetry.pumpAActive, telemetry.colorA, true);
-    applyTubePulse(tubeADeliveryLiquidRef.current, telemetry.pumpAActive, telemetry.colorA, false);
-    applyTubePulse(tubeBSuctionLiquidRef.current, telemetry.pumpBActive, telemetry.colorB, true);
-    applyTubePulse(tubeBDeliveryLiquidRef.current, telemetry.pumpBActive, telemetry.colorB, false);
+    applyFlow(tubeADownLiquidRef.current, telemetry.dosingValveAOpen, telemetry.colorA);
+    applyFlow(tubeBDownLiquidRef.current, telemetry.dosingValveBOpen, telemetry.colorB);
   });
 
-  const liquidAH = Math.max(0.01, (tankH - 0.025) * telemetry.tankALevel);
-  const liquidBH = Math.max(0.01, (tankH - 0.025) * telemetry.tankBLevel);
+  const isTransport = interaction.viewMode === 'transport';
+  const liquidAH = Math.max(0.01, (tankH - 0.025) * (isTransport ? 0.05 : telemetry.tankALevel));
+  const liquidBH = Math.max(0.01, (tankH - 0.025) * (isTransport ? 0.05 : telemetry.tankBLevel));
   const meniscusA = getMeniscusHighlightColor(telemetry.colorA, 0.28);
   const meniscusB = getMeniscusHighlightColor(telemetry.colorB, 0.28);
   const tankALow = telemetry.tankALevel < 0.25;
@@ -134,99 +104,119 @@ export const DosingAssembly: React.FC<DosingAssemblyProps> = ({ interaction, tel
 
   return (
     <group>
-      {/* 4. INGREDIENT A STORAGE TANK (~2 L) */}
-      <ComponentModel id="tank-a" explodeOffset={[-0.10, 0.10, -0.04]} interaction={interaction}>
+      {/* INGREDIENT A STORAGE TANK (~2 L Translucent HDPE, Removable for Transport) */}
+      <ComponentModel
+        id="tank-a"
+        explodeOffset={[0, 0.34, 0]}
+        transportOffset={[-0.58, -1.002, 0.02]}
+        interaction={interaction}
+      >
         <group position={tankAPos}>
-          <mesh position={[0, 0.008, 0]} castShadow>
-            <cylinderGeometry args={[tankR + 0.003, tankR + 0.003, 0.015, 28]} />
-            <meshStandardMaterial color="#94a3b8" roughness={0.35} metalness={0.85} />
+          {/* Molded bottom outlet bulkhead forward of servo rail */}
+          <mesh position={[0, -0.004, 0.040]} castShadow>
+            <cylinderGeometry args={[0.012, 0.010, 0.016, 12]} />
+            <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.25} />
           </mesh>
-          <mesh position={[0, tankH / 2 + 0.012, 0]} castShadow>
+          <mesh position={[0, tankH / 2, 0]} castShadow>
             <cylinderGeometry args={[tankR, tankR, tankH, 28]} />
             <meshPhysicalMaterial
               color="#f8fafc"
               transparent
-              opacity={0.30}
-              roughness={0.08}
+              opacity={0.34}
+              roughness={0.22}
               depthWrite={false}
             />
           </mesh>
-          <mesh position={[0, 0.015 + liquidAH / 2, 0]} userData={{ dynamicLiquid: true }}>
-            <cylinderGeometry args={[tankR - 0.005, tankR - 0.005, liquidAH, 24]} />
-            <meshStandardMaterial
-              color={telemetry.colorA}
-              emissive={telemetry.colorA}
-              emissiveIntensity={0.08}
-              transparent
-              opacity={0.86}
-              roughness={0.18}
-            />
-          </mesh>
-          <mesh position={[0, 0.015 + liquidAH, 0]} rotation={[-Math.PI / 2, 0, 0]} userData={{ dynamicLiquid: true }}>
-            <circleGeometry args={[tankR - 0.005, 24]} />
-            <meshStandardMaterial color={meniscusA} transparent opacity={0.92} roughness={0.12} />
-          </mesh>
-          <mesh position={[0, tankH + 0.020, 0]} castShadow>
-            <cylinderGeometry args={[tankR + 0.004, tankR + 0.004, 0.022, 28]} />
+          {!isTransport && (
+            <>
+              <mesh position={[0, 0.008 + liquidAH / 2, 0]} userData={{ dynamicLiquid: true }}>
+                <cylinderGeometry args={[tankR - 0.005, tankR - 0.005, liquidAH, 24]} />
+                <meshStandardMaterial
+                  color={telemetry.colorA}
+                  emissive={telemetry.colorA}
+                  emissiveIntensity={0.08}
+                  transparent
+                  opacity={0.86}
+                  roughness={0.18}
+                />
+              </mesh>
+              <mesh position={[0, 0.008 + liquidAH, 0]} rotation={[-Math.PI / 2, 0, 0]} userData={{ dynamicLiquid: true }}>
+                <circleGeometry args={[tankR - 0.005, 24]} />
+                <meshStandardMaterial color={meniscusA} transparent opacity={0.92} roughness={0.12} />
+              </mesh>
+            </>
+          )}
+          <mesh position={[0, tankH + 0.009, 0]} castShadow>
+            <cylinderGeometry args={[tankR + 0.004, tankR + 0.004, 0.018, 28]} />
             <meshStandardMaterial color="#1e293b" roughness={0.5} />
           </mesh>
-          <mesh position={[0, tankH + 0.036, 0]}>
+          <mesh position={[0, tankH + 0.022, 0]}>
             <cylinderGeometry args={[0.015, 0.015, 0.012, 14]} />
             <meshStandardMaterial color={telemetry.colorA} roughness={0.4} />
           </mesh>
         </group>
       </ComponentModel>
 
-      {/* 5. INGREDIENT B STORAGE TANK (~2 L) */}
-      <ComponentModel id="tank-b" explodeOffset={[-0.04, 0.10, 0.04]} interaction={interaction}>
+      {/* INGREDIENT B STORAGE TANK (~2 L Translucent HDPE, Removable for Transport) */}
+      <ComponentModel
+        id="tank-b"
+        explodeOffset={[0, 0.34, 0]}
+        transportOffset={[-0.40, -1.002, 0.02]}
+        interaction={interaction}
+      >
         <group position={tankBPos}>
-          <mesh position={[0, 0.008, 0]} castShadow>
-            <cylinderGeometry args={[tankR + 0.003, tankR + 0.003, 0.015, 28]} />
-            <meshStandardMaterial color="#94a3b8" roughness={0.35} metalness={0.85} />
+          <mesh position={[0, -0.004, 0.040]} castShadow>
+            <cylinderGeometry args={[0.012, 0.010, 0.016, 12]} />
+            <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.25} />
           </mesh>
-          <mesh position={[0, tankH / 2 + 0.012, 0]} castShadow>
+          <mesh position={[0, tankH / 2, 0]} castShadow>
             <cylinderGeometry args={[tankR, tankR, tankH, 28]} />
             <meshPhysicalMaterial
               color="#f8fafc"
               transparent
-              opacity={0.30}
-              roughness={0.08}
+              opacity={0.34}
+              roughness={0.22}
               depthWrite={false}
             />
           </mesh>
-          <mesh position={[0, 0.015 + liquidBH / 2, 0]} userData={{ dynamicLiquid: true }}>
-            <cylinderGeometry args={[tankR - 0.005, tankR - 0.005, liquidBH, 24]} />
-            <meshStandardMaterial
-              color={telemetry.colorB}
-              emissive={telemetry.colorB}
-              emissiveIntensity={0.08}
-              transparent
-              opacity={0.88}
-              roughness={0.18}
-            />
-          </mesh>
-          <mesh position={[0, 0.015 + liquidBH, 0]} rotation={[-Math.PI / 2, 0, 0]} userData={{ dynamicLiquid: true }}>
-            <circleGeometry args={[tankR - 0.005, 24]} />
-            <meshStandardMaterial color={meniscusB} transparent opacity={0.94} roughness={0.12} />
-          </mesh>
-          <mesh position={[0, tankH + 0.020, 0]} castShadow>
-            <cylinderGeometry args={[tankR + 0.004, tankR + 0.004, 0.022, 28]} />
+          {!isTransport && (
+            <>
+              <mesh position={[0, 0.008 + liquidBH / 2, 0]} userData={{ dynamicLiquid: true }}>
+                <cylinderGeometry args={[tankR - 0.005, tankR - 0.005, liquidBH, 24]} />
+                <meshStandardMaterial
+                  color={telemetry.colorB}
+                  emissive={telemetry.colorB}
+                  emissiveIntensity={0.08}
+                  transparent
+                  opacity={0.88}
+                  roughness={0.18}
+                />
+              </mesh>
+              <mesh position={[0, 0.008 + liquidBH, 0]} rotation={[-Math.PI / 2, 0, 0]} userData={{ dynamicLiquid: true }}>
+                <circleGeometry args={[tankR - 0.005, 24]} />
+                <meshStandardMaterial color={meniscusB} transparent opacity={0.94} roughness={0.12} />
+              </mesh>
+            </>
+          )}
+          <mesh position={[0, tankH + 0.009, 0]} castShadow>
+            <cylinderGeometry args={[tankR + 0.004, tankR + 0.004, 0.018, 28]} />
             <meshStandardMaterial color="#1e293b" roughness={0.5} />
           </mesh>
-          <mesh position={[0, tankH + 0.036, 0]}>
+          <mesh position={[0, tankH + 0.022, 0]}>
             <cylinderGeometry args={[0.015, 0.015, 0.012, 14]} />
             <meshStandardMaterial color={telemetry.colorB} roughness={0.4} />
           </mesh>
         </group>
       </ComponentModel>
 
-      {/* 6. TANK A LOW-LEVEL SENSOR */}
+      {/* TANK A LOW-LEVEL SWITCH */}
       <ComponentModel
         id="tank-a-level-sensor"
-        explodeOffset={[-0.14, 0.10, 0]}
+        explodeOffset={[0, 0.34, 0]}
+        transportOffset={[-0.58, -1.002, 0.02]}
         interaction={interaction}
       >
-        <group position={[-0.452, 0.778, -0.155]}>
+        <group position={[tankAPos[0] - tankR - 0.006, tankY + 0.048, tz]}>
           <mesh userData={{ isHitBox: true }}>
             <boxGeometry args={[0.044, 0.044, 0.044]} />
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />
@@ -247,13 +237,14 @@ export const DosingAssembly: React.FC<DosingAssemblyProps> = ({ interaction, tel
         </group>
       </ComponentModel>
 
-      {/* 7. TANK B LOW-LEVEL SENSOR */}
+      {/* TANK B LOW-LEVEL SWITCH */}
       <ComponentModel
         id="tank-b-level-sensor"
-        explodeOffset={[-0.02, 0.10, 0]}
+        explodeOffset={[0, 0.34, 0]}
+        transportOffset={[-0.40, -1.002, 0.02]}
         interaction={interaction}
       >
-        <group position={[-0.218, 0.778, -0.115]}>
+        <group position={[tankBPos[0] + tankR + 0.006, tankY + 0.048, tz]}>
           <mesh userData={{ isHitBox: true }}>
             <boxGeometry args={[0.044, 0.044, 0.044]} />
             <meshBasicMaterial transparent opacity={0} depthWrite={false} />
@@ -274,261 +265,131 @@ export const DosingAssembly: React.FC<DosingAssemblyProps> = ({ interaction, tel
         </group>
       </ComponentModel>
 
-      {/* 8. DOSING PUMP A (24V DC Peristaltic Pump) */}
-      <ComponentModel id="pump-a" explodeOffset={[-0.10, 0.02, 0.05]} interaction={interaction}>
-        <group position={[-0.395, 0.447, -0.145]}>
-          <mesh position={[0, 0.005, 0]} castShadow>
-            <boxGeometry args={[0.095, 0.010, 0.084]} />
-            <meshStandardMaterial color="#475569" roughness={0.45} metalness={0.75} />
+      {/* NORMALLY CLOSED GRAVITY SOLENOID VALVE A (Attached cleanly to Assembly B front valve rail) */}
+      <ComponentModel
+        id="dosing-valve-a"
+        explodeOffset={[0, 0.24, 0]}
+        transportOffset={[-0.36, -0.920, 0.42]}
+        interaction={interaction}
+      >
+        <group position={[vax, valveY, vz]}>
+          <mesh userData={{ isHitBox: true }}>
+            <boxGeometry args={[0.068, 0.072, 0.068]} />
+            <meshBasicMaterial transparent opacity={0} depthWrite={false} />
           </mesh>
-          <mesh position={[0, 0.052, -0.008]} castShadow>
-            <boxGeometry args={[0.082, 0.084, 0.072]} />
-            <meshStandardMaterial color="#1e293b" roughness={0.45} metalness={0.6} />
+          {/* Upper-frame L mounting bracket tying valve back to Assembly B front cross-rail (Z = -0.040) */}
+          <mesh position={[0, 0.010, 0.016]} castShadow>
+            <boxGeometry args={[0.036, 0.026, 0.028]} />
+            <meshStandardMaterial color="#475569" metalness={0.78} roughness={0.36} />
           </mesh>
-          <mesh position={[0.030, 0.082, 0.028]}>
+          <mesh castShadow>
+            <cylinderGeometry args={[0.014, 0.014, 0.032, 16]} />
+            <meshStandardMaterial color="#cbd5e1" metalness={0.9} roughness={0.24} />
+          </mesh>
+          {[-0.020, 0.020].map((oy, bi) => (
+            <mesh key={bi} position={[0, oy, 0]} castShadow>
+              <cylinderGeometry args={[0.009, 0.009, 0.010, 6]} />
+              <meshStandardMaterial color="#94a3b8" metalness={0.88} roughness={0.26} />
+            </mesh>
+          ))}
+          <mesh position={[-0.020, 0.002, 0]} castShadow>
+            <boxGeometry args={[0.028, 0.032, 0.028]} />
+            <meshStandardMaterial color="#1e293b" roughness={0.42} metalness={0.35} />
+          </mesh>
+          <mesh position={[-0.020, 0.021, 0]}>
             <sphereGeometry args={[0.0042, 10, 10]} />
             <meshStandardMaterial
-              color={telemetry.pumpAActive ? '#22c55e' : '#64748b'}
-              emissive={telemetry.pumpAActive ? '#22c55e' : '#000000'}
-              emissiveIntensity={telemetry.pumpAActive ? 1.4 : 0}
+              color={telemetry.dosingValveAOpen ? '#22c55e' : '#ef4444'}
+              emissive={telemetry.dosingValveAOpen ? '#22c55e' : '#000000'}
+              emissiveIntensity={telemetry.dosingValveAOpen ? 1.4 : 0}
             />
           </mesh>
-          <group position={[0, 0.058, 0.045]}>
-            <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
-              <cylinderGeometry args={[0.032, 0.032, 0.026, 24]} />
-              <meshStandardMaterial color="#1e40af" roughness={0.38} metalness={0.45} />
-            </mesh>
-            <mesh position={[0, 0, 0.014]} rotation={[Math.PI / 2, 0, 0]}>
-              <cylinderGeometry args={[0.029, 0.029, 0.004, 24]} />
-              <meshPhysicalMaterial
-                color="#dbeafe"
-                transparent
-                opacity={0.45}
-                roughness={0.1}
-                depthWrite={false}
-              />
-            </mesh>
-            <group ref={rotorARef} position={[0, 0, 0.004]}>
-              <mesh rotation={[Math.PI / 2, 0, 0]}>
-                <cylinderGeometry args={[0.012, 0.012, 0.014, 14]} />
-                <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.3} />
-              </mesh>
-              {[0, (2 * Math.PI) / 3, (4 * Math.PI) / 3].map((ang, ri) => (
-                <mesh
-                  key={ri}
-                  position={[Math.cos(ang) * 0.019, Math.sin(ang) * 0.019, 0.002]}
-                  rotation={[Math.PI / 2, 0, 0]}
-                >
-                  <cylinderGeometry args={[0.006, 0.006, 0.012, 12]} />
-                  <meshStandardMaterial color="#e2e8f0" metalness={0.85} roughness={0.25} />
-                </mesh>
-              ))}
-            </group>
-            <mesh position={[-0.036, 0, 0.004]} rotation={[0, 0, Math.PI / 2]}>
-              <cylinderGeometry args={[0.006, 0.006, 0.014, 10]} />
-              <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.3} />
-            </mesh>
-            <mesh position={[0.036, 0, 0.004]} rotation={[0, 0, Math.PI / 2]}>
-              <cylinderGeometry args={[0.006, 0.006, 0.014, 10]} />
-              <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.3} />
-            </mesh>
-          </group>
         </group>
       </ComponentModel>
 
-      {/* 9. DOSING PUMP B (24V DC Peristaltic Pump) */}
-      <ComponentModel id="pump-b" explodeOffset={[-0.04, 0.02, 0.05]} interaction={interaction}>
-        <group position={[-0.275, 0.447, -0.125]}>
-          <mesh position={[0, 0.005, 0]} castShadow>
-            <boxGeometry args={[0.095, 0.010, 0.084]} />
-            <meshStandardMaterial color="#475569" roughness={0.45} metalness={0.75} />
+      {/* NORMALLY CLOSED GRAVITY SOLENOID VALVE B (Attached cleanly to Assembly B front valve rail) */}
+      <ComponentModel
+        id="dosing-valve-b"
+        explodeOffset={[0, 0.24, 0]}
+        transportOffset={[-0.36, -0.920, 0.42]}
+        interaction={interaction}
+      >
+        <group position={[vbx, valveY, vz]}>
+          <mesh userData={{ isHitBox: true }}>
+            <boxGeometry args={[0.068, 0.072, 0.068]} />
+            <meshBasicMaterial transparent opacity={0} depthWrite={false} />
           </mesh>
-          <mesh position={[0, 0.052, -0.008]} castShadow>
-            <boxGeometry args={[0.082, 0.084, 0.072]} />
-            <meshStandardMaterial color="#1e293b" roughness={0.45} metalness={0.6} />
+          <mesh position={[0, 0.010, 0.016]} castShadow>
+            <boxGeometry args={[0.036, 0.026, 0.028]} />
+            <meshStandardMaterial color="#475569" metalness={0.78} roughness={0.36} />
           </mesh>
-          <mesh position={[0.030, 0.082, 0.028]}>
+          <mesh castShadow>
+            <cylinderGeometry args={[0.014, 0.014, 0.032, 16]} />
+            <meshStandardMaterial color="#cbd5e1" metalness={0.9} roughness={0.24} />
+          </mesh>
+          {[-0.020, 0.020].map((oy, bi) => (
+            <mesh key={bi} position={[0, oy, 0]} castShadow>
+              <cylinderGeometry args={[0.009, 0.009, 0.010, 6]} />
+              <meshStandardMaterial color="#94a3b8" metalness={0.88} roughness={0.26} />
+            </mesh>
+          ))}
+          <mesh position={[0.020, 0.002, 0]} castShadow>
+            <boxGeometry args={[0.028, 0.032, 0.028]} />
+            <meshStandardMaterial color="#1e293b" roughness={0.42} metalness={0.35} />
+          </mesh>
+          <mesh position={[0.020, 0.021, 0]}>
             <sphereGeometry args={[0.0042, 10, 10]} />
             <meshStandardMaterial
-              color={telemetry.pumpBActive ? '#22c55e' : '#64748b'}
-              emissive={telemetry.pumpBActive ? '#22c55e' : '#000000'}
-              emissiveIntensity={telemetry.pumpBActive ? 1.4 : 0}
+              color={telemetry.dosingValveBOpen ? '#22c55e' : '#ef4444'}
+              emissive={telemetry.dosingValveBOpen ? '#22c55e' : '#000000'}
+              emissiveIntensity={telemetry.dosingValveBOpen ? 1.4 : 0}
             />
           </mesh>
-          <group position={[0, 0.058, 0.045]}>
-            <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
-              <cylinderGeometry args={[0.032, 0.032, 0.026, 24]} />
-              <meshStandardMaterial color="#ca8a04" roughness={0.38} metalness={0.45} />
-            </mesh>
-            <mesh position={[0, 0, 0.014]} rotation={[Math.PI / 2, 0, 0]}>
-              <cylinderGeometry args={[0.029, 0.029, 0.004, 24]} />
-              <meshPhysicalMaterial
-                color="#fef9c3"
-                transparent
-                opacity={0.45}
-                roughness={0.1}
-                depthWrite={false}
-              />
-            </mesh>
-            <group ref={rotorBRef} position={[0, 0, 0.004]}>
-              <mesh rotation={[Math.PI / 2, 0, 0]}>
-                <cylinderGeometry args={[0.012, 0.012, 0.014, 14]} />
-                <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.3} />
-              </mesh>
-              {[0, (2 * Math.PI) / 3, (4 * Math.PI) / 3].map((ang, ri) => (
-                <mesh
-                  key={ri}
-                  position={[Math.cos(ang) * 0.019, Math.sin(ang) * 0.019, 0.002]}
-                  rotation={[Math.PI / 2, 0, 0]}
-                >
-                  <cylinderGeometry args={[0.006, 0.006, 0.012, 12]} />
-                  <meshStandardMaterial color="#e2e8f0" metalness={0.85} roughness={0.25} />
-                </mesh>
-              ))}
-            </group>
-            <mesh position={[-0.036, 0, 0.004]} rotation={[0, 0, Math.PI / 2]}>
-              <cylinderGeometry args={[0.006, 0.006, 0.014, 10]} />
-              <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.3} />
-            </mesh>
-            <mesh position={[0.036, 0, 0.004]} rotation={[0, 0, Math.PI / 2]}>
-              <cylinderGeometry args={[0.006, 0.006, 0.014, 10]} />
-              <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.3} />
-            </mesh>
-          </group>
         </group>
       </ComponentModel>
 
-      {/* 10. INGREDIENT A TUBING & FLOW ARROWS */}
-      <ComponentModel id="tubing-a" explodeOffset={[-0.08, 0.06, -0.04]} interaction={interaction}>
-        <mesh geometry={tubeASuctionOuter}>
-          <meshStandardMaterial color="#e2e8f0" transparent opacity={0.38} roughness={0.2} depthWrite={false} />
+      {/* DEDICATED VERTICAL GRAVITY TUBING LINE A */}
+      <ComponentModel
+        id="tubing-a"
+        explodeOffset={[0, 0.16, 0]}
+        transportOffset={[-0.36, -0.920, 0.42]}
+        interaction={interaction}
+      >
+        <mesh geometry={tubeAOuter}>
+          <meshStandardMaterial color="#e2e8f0" transparent opacity={0.45} roughness={0.25} depthWrite={false} />
         </mesh>
-        <mesh geometry={tubeADeliveryOuter}>
-          <meshStandardMaterial color="#e2e8f0" transparent opacity={0.38} roughness={0.2} depthWrite={false} />
-        </mesh>
-        <mesh geometry={tubeASuctionCore} castShadow userData={{ dynamicLiquid: true }}>
-          <meshStandardMaterial
-            ref={tubeASuctionLiquidRef}
-            color={telemetry.colorA}
-            roughness={0.24}
-            transparent
-            opacity={0.45}
-          />
-        </mesh>
-        <mesh geometry={tubeADeliveryCore} castShadow userData={{ dynamicLiquid: true }}>
-          <meshStandardMaterial
-            ref={tubeADeliveryLiquidRef}
-            color={telemetry.colorA}
-            roughness={0.24}
-            transparent
-            opacity={0.14}
-          />
+        <mesh geometry={tubeACore} userData={{ dynamicLiquid: true }}>
+          <meshStandardMaterial ref={tubeADownLiquidRef} color={telemetry.colorA} transparent opacity={0.25} roughness={0.25} />
         </mesh>
         <FlowArrow
-          position={[-0.422, 0.625, -0.112]}
-          direction={[0, -1, 0]}
+          position={[-0.095, 0.800, -0.056]}
+          direction={[0.12, -0.99, 0]}
           color={telemetry.colorA}
-          active={telemetry.pumpAActive}
-          scale={0.88}
-        />
-        <FlowArrow
-          position={[-0.185, 0.745, -0.195]}
-          direction={[1, 0, 0]}
-          color={telemetry.colorA}
-          active={telemetry.pumpAActive}
-          scale={0.88}
+          active={telemetry.dosingValveAOpen}
+          scale={0.85}
         />
       </ComponentModel>
 
-      {/* 11. INGREDIENT B TUBING & FLOW ARROWS */}
-      <ComponentModel id="tubing-b" explodeOffset={[-0.04, 0.06, 0.04]} interaction={interaction}>
-        <mesh geometry={tubeBSuctionOuter}>
-          <meshStandardMaterial color="#e2e8f0" transparent opacity={0.38} roughness={0.2} depthWrite={false} />
+      {/* DEDICATED VERTICAL GRAVITY TUBING LINE B */}
+      <ComponentModel
+        id="tubing-b"
+        explodeOffset={[0, 0.16, 0]}
+        transportOffset={[-0.36, -0.920, 0.42]}
+        interaction={interaction}
+      >
+        <mesh geometry={tubeBOuter}>
+          <meshStandardMaterial color="#e2e8f0" transparent opacity={0.45} roughness={0.25} depthWrite={false} />
         </mesh>
-        <mesh geometry={tubeBDeliveryOuter}>
-          <meshStandardMaterial color="#e2e8f0" transparent opacity={0.38} roughness={0.2} depthWrite={false} />
-        </mesh>
-        <mesh geometry={tubeBSuctionCore} castShadow userData={{ dynamicLiquid: true }}>
-          <meshStandardMaterial
-            ref={tubeBSuctionLiquidRef}
-            color={telemetry.colorB}
-            roughness={0.24}
-            transparent
-            opacity={0.45}
-          />
-        </mesh>
-        <mesh geometry={tubeBDeliveryCore} castShadow userData={{ dynamicLiquid: true }}>
-          <meshStandardMaterial
-            ref={tubeBDeliveryLiquidRef}
-            color={telemetry.colorB}
-            roughness={0.24}
-            transparent
-            opacity={0.14}
-          />
+        <mesh geometry={tubeBCore} userData={{ dynamicLiquid: true }}>
+          <meshStandardMaterial ref={tubeBDownLiquidRef} color={telemetry.colorB} transparent opacity={0.25} roughness={0.25} />
         </mesh>
         <FlowArrow
-          position={[-0.300, 0.625, -0.090]}
-          direction={[0, -1, 0]}
+          position={[-0.005, 0.800, -0.056]}
+          direction={[-0.12, -0.99, 0]}
           color={telemetry.colorB}
-          active={telemetry.pumpBActive}
-          scale={0.88}
+          active={telemetry.dosingValveBOpen}
+          scale={0.85}
         />
-        <FlowArrow
-          position={[-0.165, 0.690, -0.095]}
-          direction={[0.85, 0.5, 0]}
-          color={telemetry.colorB}
-          active={telemetry.pumpBActive}
-          scale={0.88}
-        />
-      </ComponentModel>
-
-      {/* 12. DOSING VALVES & CHECK VALVES (Lines A & B) */}
-      <ComponentModel id="dosing-valves" explodeOffset={[-0.06, 0.05, 0]} interaction={interaction}>
-        {[
-          [-0.395, 0.720, -0.155],
-          [-0.275, 0.720, -0.115],
-        ].map(([tx, ty, tz], idx) => (
-          <mesh key={`tb-${idx}`} position={[tx, ty, tz]} castShadow>
-            <cylinderGeometry args={[0.013, 0.013, 0.016, 6]} />
-            <meshStandardMaterial color="#cbd5e1" metalness={0.88} roughness={0.25} />
-          </mesh>
-        ))}
-        {[
-          { x: -0.335, z: -0.095, active: telemetry.dosingValveAOpen },
-          { x: -0.215, z: -0.075, active: telemetry.dosingValveBOpen },
-        ].map(({ x, z, active }, idx) => (
-          <group key={`cv-${idx}`} position={[x, 0.505, z]}>
-            <mesh userData={{ isHitBox: true }}>
-              <boxGeometry args={[0.048, 0.048, 0.045]} />
-              <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-            </mesh>
-            <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
-              <cylinderGeometry args={[0.010, 0.010, 0.032, 8]} />
-              <meshStandardMaterial color="#cbd5e1" metalness={0.88} roughness={0.28} />
-            </mesh>
-            <mesh position={[0, 0.016, 0]} castShadow>
-              <boxGeometry args={[0.020, 0.018, 0.020]} />
-              <meshStandardMaterial color="#1e293b" roughness={0.45} />
-            </mesh>
-            <mesh position={[0, 0.027, 0]}>
-              <sphereGeometry args={[0.0038, 10, 10]} />
-              <meshStandardMaterial
-                color={active ? '#22c55e' : '#ef4444'}
-                emissive={active ? '#22c55e' : '#000000'}
-                emissiveIntensity={active ? 1.2 : 0}
-              />
-            </mesh>
-          </group>
-        ))}
-        {[
-          [-0.105, 0.703, -0.170],
-          [-0.108, 0.703, -0.105],
-        ].map(([fx, fy, fz], idx) => (
-          <mesh key={`lf-${idx}`} position={[fx, fy, fz]} castShadow>
-            <cylinderGeometry args={[0.009, 0.009, 0.014, 6]} />
-            <meshStandardMaterial color="#e2e8f0" metalness={0.9} roughness={0.25} />
-          </mesh>
-        ))}
       </ComponentModel>
     </group>
   );

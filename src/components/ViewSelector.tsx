@@ -13,12 +13,18 @@ import {
   Target,
   Cable,
   Tag,
+  Truck,
+  Grid as GridIcon,
 } from 'lucide-react';
 import { CameraPreset, ViewMode } from '../hooks/useComponentInteraction';
 
 interface ViewSelectorProps {
   viewMode: ViewMode;
   activePreset: CameraPreset | null;
+  frameOnly: boolean;
+  onToggleFrameOnly: () => void;
+  disassemblyFactor: number;
+  onChangeDisassemblyFactor: (val: number) => void;
   onChangeViewMode: (mode: ViewMode) => void;
   onCameraPreset: (preset: CameraPreset) => void;
   hasSelection: boolean;
@@ -38,11 +44,11 @@ interface ViewSelectorProps {
 
 const PRESENTATION_VIEWS: { id: CameraPreset; label: string }[] = [
   { id: 'iso', label: '1. Full Machine' },
-  { id: 'dosing', label: '2. KNO₃ / MKP' },
-  { id: 'mixing', label: '3. Mixing & Probes' },
+  { id: 'dosing', label: '2. Tanks & Dosing' },
+  { id: 'mixing', label: '3. Mixing & Servo' },
   { id: 'filling', label: '4. Nozzle & Gate' },
   { id: 'conveyor', label: '5. Conveyor & Air' },
-  { id: 'panel', label: '6. Control Panel' },
+  { id: 'panel', label: '6. Electrical Cabinet' },
 ];
 
 const ORTHO_VIEWS: { id: CameraPreset; label: string }[] = [
@@ -57,6 +63,7 @@ const ORTHO_VIEWS: { id: CameraPreset; label: string }[] = [
 const VIEW_MODES: { id: ViewMode; label: string; icon: React.ReactNode }[] = [
   { id: 'assembled', label: 'Assembled', icon: <Box className="w-3.5 h-3.5 shrink-0" /> },
   { id: 'exploded', label: 'Exploded', icon: <Layers className="w-3.5 h-3.5 shrink-0" /> },
+  { id: 'transport', label: 'Transport', icon: <Truck className="w-3.5 h-3.5 shrink-0" /> },
   {
     id: 'transparent-vessel',
     label: 'Transparent',
@@ -69,6 +76,10 @@ const VIEW_MODES: { id: ViewMode; label: string; icon: React.ReactNode }[] = [
 export const ViewSelector: React.FC<ViewSelectorProps> = ({
   viewMode,
   activePreset,
+  frameOnly,
+  onToggleFrameOnly,
+  disassemblyFactor,
+  onChangeDisassemblyFactor,
   onChangeViewMode,
   onCameraPreset,
   hasSelection,
@@ -181,10 +192,41 @@ export const ViewSelector: React.FC<ViewSelectorProps> = ({
             );
           })}
         </div>
+
+        {(viewMode === 'exploded' || viewMode === 'transport') && (
+          <div className="mt-1.5 p-2 rounded border border-slate-200 bg-white space-y-1 text-[10px]">
+            <div className="flex items-center justify-between font-semibold text-slate-700">
+              <span>{viewMode === 'transport' ? 'Module Pack Animation' : 'Explode Spread'}</span>
+              <span className="font-mono text-brand-red">{Math.round(disassemblyFactor * 100)}%</span>
+            </div>
+            <input
+              type="range"
+              aria-label="Assembly disassembly factor"
+              min={0}
+              max={1}
+              step={0.05}
+              value={disassemblyFactor}
+              onChange={(e) => onChangeDisassemblyFactor(Number(e.target.value))}
+              className="w-full accent-brand-red"
+            />
+          </div>
+        )}
       </div>
 
       {/* Label & Overlay Toggles */}
       <div className="grid grid-cols-2 gap-1.5">
+        <button
+          type="button"
+          onClick={onToggleFrameOnly}
+          className={`col-span-2 flex items-center justify-center gap-1.5 px-2 py-1.5 rounded border text-[10px] font-semibold transition-colors ${
+            frameOnly
+              ? 'bg-slate-900 border-slate-900 text-white'
+              : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+          }`}
+        >
+          <GridIcon className="w-3.5 h-3.5 shrink-0" />
+          <span>Frame-Only View (2-Piece MS Structure)</span>
+        </button>
         <button
           type="button"
           onClick={onToggleMajorLabels}

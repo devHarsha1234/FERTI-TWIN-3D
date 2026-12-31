@@ -78,10 +78,10 @@ export const DigitalTwinOverlay: React.FC<DigitalTwinOverlayProps> = ({
           <MetricCard
             label={
               telemetry.weightStabilityState === 'VIBRATION-AFFECTED'
-                ? 'Load Cells (Vib-Affected)'
+                ? 'Load Cell (Vib-Affected)'
                 : telemetry.isDosingSettling
-                ? `Load Cells (${telemetry.weightStabilityState})`
-                : 'Tank Load Cells (HX711)'
+                ? `Load Cell (${telemetry.weightStabilityState})`
+                : 'Tank Load Cell (HX711)'
             }
             value={`${telemetry.vesselWeightG.toFixed(1)} g`}
             highlight
@@ -297,15 +297,15 @@ export const DigitalTwinOverlay: React.FC<DigitalTwinOverlayProps> = ({
         </div>
         <StatusRow label="Process Stage" value={activeStepLabel} />
         <StatusRow
-          label="Dosing Pumps / Valves A & B"
+          label="Gravity Solenoid Valves A & B"
           value={
-            telemetry.pumpAActive
-              ? 'Pump A + Valve A ON'
-              : telemetry.pumpBActive
-              ? 'Pump B + Valve B ON'
+            telemetry.dosingValveAOpen
+              ? 'Valve A OPEN (Gravity KNO₃)'
+              : telemetry.dosingValveBOpen
+              ? 'Valve B OPEN (Gravity MKP)'
               : telemetry.isDosingSettling
-              ? `Paused · ${telemetry.weightStabilityState}`
-              : 'Idle / Sealed'
+              ? `Closed · ${telemetry.weightStabilityState}`
+              : 'Idle / NC Sealed'
           }
         />
         <StatusRow

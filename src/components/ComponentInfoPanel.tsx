@@ -117,23 +117,23 @@ export const ComponentInfoPanel: React.FC<ComponentInfoPanelProps> = ({
   };
 
   const dimStatusBadge = (status: DimensionStatus) => {
-    if (status === 'Verified') {
+    if (status === 'VERIFIED') {
       return (
         <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
-          Verified
+          VERIFIED
         </span>
       );
     }
-    if (status === 'Proposed') {
+    if (status === 'UNKNOWN') {
       return (
-        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-100 text-sky-800 border border-sky-300">
-          Proposed
+        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-300">
+          UNKNOWN
         </span>
       );
     }
     return (
       <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
-        Provisional
+        PROVISIONAL
       </span>
     );
   };
@@ -258,6 +258,14 @@ export const ComponentInfoPanel: React.FC<ComponentInfoPanelProps> = ({
             </div>
 
             <div className="grid grid-cols-2 gap-1.5 text-[10px] bg-white rounded border border-indigo-100 p-2">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-1">
+                <span className="text-slate-500">Component ID</span>
+                <span className="font-mono font-semibold text-slate-800">{selectedComponent.id}</span>
+              </div>
+              <div className="flex items-center justify-between border-b border-slate-100 pb-1">
+                <span className="text-slate-500">Quantity</span>
+                <span className="font-semibold text-slate-800">{selectedComponent.quantity}</span>
+              </div>
               <div className="col-span-2 flex items-center justify-between border-b border-slate-100 pb-1">
                 <span className="text-slate-500">Manufacturer</span>
                 <span className="font-semibold text-slate-800 text-right">
@@ -304,8 +312,32 @@ export const ComponentInfoPanel: React.FC<ComponentInfoPanelProps> = ({
                   </span>
                 </div>
               )}
+              {selectedComponent.dimensions.material && (
+                <div className="col-span-2 border-t border-slate-100 pt-1">
+                  <span className="text-slate-500 block text-[9px]">Material</span>
+                  <span className="font-semibold text-slate-800">
+                    {selectedComponent.dimensions.material}
+                  </span>
+                </div>
+              )}
+              {selectedComponent.dimensions.parentAssembly && (
+                <div className="col-span-2 border-t border-slate-100 pt-1">
+                  <span className="text-slate-500 block text-[9px]">Parent Structural Assembly</span>
+                  <span className="font-semibold text-slate-800">
+                    {selectedComponent.dimensions.parentAssembly}
+                  </span>
+                </div>
+              )}
+              {selectedComponent.dimensions.mountingMethod && (
+                <div className="col-span-2 border-t border-slate-100 pt-1">
+                  <span className="text-slate-500 block text-[9px]">Mounting Method</span>
+                  <span className="text-slate-700 leading-snug">
+                    {selectedComponent.dimensions.mountingMethod}
+                  </span>
+                </div>
+              )}
               <div className="col-span-2 border-t border-slate-100 pt-1">
-                <span className="text-slate-500 block text-[9px]">Mounting Information</span>
+                <span className="text-slate-500 block text-[9px]">Mounting Position</span>
                 <span className="text-slate-700 leading-snug">
                   {selectedComponent.dimensions.mounting}
                 </span>
@@ -512,7 +544,7 @@ export const ComponentInfoPanel: React.FC<ComponentInfoPanelProps> = ({
               <div>Max: <strong>{MACHINE_ENVELOPE.absoluteMaxHeightMm} mm</strong></div>
             </div>
             <div className="text-[9px] text-slate-300 leading-snug border-t border-slate-700/80 pt-1">
-              Frame: 970×310×1125 mm · Cabinet: 360×310×960 mm · Lab Conveyor: 500×120×Ø40 (180 mm deck)
+              MS Frame: 640×310×1125 mm · Compact Cabinet: 300×260×860 mm · Conveyor: 500×120×Ø40 (180 mm deck)
             </div>
           </div>
 

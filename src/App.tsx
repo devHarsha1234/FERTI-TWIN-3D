@@ -15,6 +15,7 @@ import {
   Activity,
   Cable,
   BookOpen,
+  FileText,
 } from 'lucide-react';
 import { useComponentInteraction } from './hooks/useComponentInteraction';
 import { useMachineAnimation } from './hooks/useMachineAnimation';
@@ -26,6 +27,7 @@ import { LayerVisibility } from './components/LayerVisibility';
 import { ProcessAnimation } from './components/ProcessAnimation';
 import { DigitalTwinOverlay } from './components/DigitalTwinOverlay';
 import { WiringLegendPanel } from './components/WiringLegendPanel';
+import { EngineeringOutputsModal } from './components/EngineeringOutputsModal';
 import { PRELIMINARY_DIMENSIONS_NOTICE } from './data/machineDimensions';
 
 type RightPanelTab = 'inspector' | 'digital-twin' | 'wiring';
@@ -34,6 +36,7 @@ export function App() {
   const interaction = useComponentInteraction();
   const animation = useMachineAnimation();
   const [rightTab, setRightTab] = useState<RightPanelTab>('inspector');
+  const [drawingsOpen, setDrawingsOpen] = useState(false);
 
   // Automatically reveal component dossier whenever a user selects a component in 3D or search
   useEffect(() => {
@@ -49,6 +52,7 @@ export function App() {
     onHover: interaction.handleHover,
     onSelect: interaction.handleSelect,
     viewMode: interaction.viewMode,
+    disassemblyFactor: interaction.disassemblyFactor,
     inspectionVisibility: interaction.inspectionVisibility,
     showMajorLabels: interaction.showMajorLabels,
     showInspectionAids: interaction.showInspectionAids,
@@ -116,6 +120,7 @@ export function App() {
               [
                 ['assembled', 'Assembled'],
                 ['exploded', 'Exploded'],
+                ['transport', 'Transport'],
                 ['transparent-vessel', 'Transparent'],
                 ['panel-interior', 'Panel Interior'],
                 ['sensor-placement', 'Sensors'],
@@ -135,6 +140,15 @@ export function App() {
               </button>
             ))}
           </div>
+
+          <button
+            type="button"
+            onClick={() => setDrawingsOpen(true)}
+            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 text-[11px] font-semibold"
+          >
+            <FileText className="w-3.5 h-3.5 text-brand-red" />
+            <span>Drawings &amp; BOM (18)</span>
+          </button>
 
           <div className="flex items-center gap-1">
             <button
@@ -180,6 +194,10 @@ export function App() {
           <ViewSelector
             viewMode={interaction.viewMode}
             activePreset={interaction.activePreset}
+            frameOnly={interaction.frameOnly}
+            onToggleFrameOnly={interaction.toggleFrameOnly}
+            disassemblyFactor={interaction.disassemblyFactor}
+            onChangeDisassemblyFactor={interaction.setDisassemblyFactor}
             onChangeViewMode={interaction.changeViewMode}
             onCameraPreset={interaction.triggerCameraPreset}
             hasSelection={Boolean(interaction.selectedId)}
@@ -204,6 +222,8 @@ export function App() {
               visibleLayers={interaction.visibleLayers}
               onToggleLayer={interaction.toggleLayer}
               onSetAllLayers={interaction.setAllLayers}
+              hiddenModules={interaction.hiddenModules}
+              onToggleModuleVisibility={interaction.toggleModuleVisibility}
             />
           </div>
 
@@ -215,6 +235,7 @@ export function App() {
               stageProgress={animation.stageProgress}
               recipe={animation.recipe}
               conveyorConfig={animation.conveyorConfig}
+              tankConfig={animation.tankConfig}
               telemetry={animation.telemetry}
               onStart={animation.startDemo}
               onPause={animation.pauseDemo}
@@ -223,6 +244,7 @@ export function App() {
               onJumpStage={animation.jumpToStage}
               onUpdateRecipe={animation.updateRecipe}
               onUpdateConveyorConfig={animation.updateConveyorConfig}
+              onUpdateTankConfig={animation.updateTankConfig}
             />
           </div>
 
@@ -450,6 +472,13 @@ export function App() {
       </div>
 
       <ComponentTooltip component={interaction.hoveredComponent} pos={interaction.hoverPos} />
+      <EngineeringOutputsModal
+        open={drawingsOpen}
+        onClose={() => setDrawingsOpen(false)}
+        tankConfig={animation.tankConfig}
+        onCameraPreset={interaction.triggerCameraPreset}
+        onChangeViewMode={interaction.changeViewMode}
+      />
     </div>
   );
 }

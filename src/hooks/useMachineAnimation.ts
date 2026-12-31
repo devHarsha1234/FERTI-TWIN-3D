@@ -13,7 +13,12 @@ import {
   stepNextStage,
   TelemetrySnapshot,
 } from '../utils/simulationEngine';
-import { ConveyorConfig, DEFAULT_CONVEYOR_CONFIG } from '../config/machineConfig';
+import {
+  ConveyorConfig,
+  DEFAULT_CONVEYOR_CONFIG,
+  DEFAULT_TANK_CONFIG,
+  TankConfig,
+} from '../config/machineConfig';
 import { normalizeHexColor } from '../utils/liquidColorMixing';
 
 export type {
@@ -29,6 +34,9 @@ export function useMachineAnimation() {
   );
   const [conveyorConfig, setConveyorConfig] = useState<ConveyorConfig>(
     () => ({ ...DEFAULT_CONVEYOR_CONFIG })
+  );
+  const [tankConfig, setTankConfig] = useState<TankConfig>(
+    () => ({ ...DEFAULT_TANK_CONFIG })
   );
 
   useEffect(() => {
@@ -160,6 +168,25 @@ export function useMachineAnimation() {
     }));
   }, []);
 
+  const updateTankConfig = useCallback((partial: Partial<TankConfig>) => {
+    setTankConfig((prev) => ({
+      ...prev,
+      capacityLiters:
+        partial.capacityLiters !== undefined
+          ? Math.max(1.0, Math.min(3.5, Number(partial.capacityLiters.toFixed(1))))
+          : prev.capacityLiters,
+      diameterMm:
+        partial.diameterMm !== undefined
+          ? Math.max(85, Math.min(130, Math.round(partial.diameterMm)))
+          : prev.diameterMm,
+      heightMm:
+        partial.heightMm !== undefined
+          ? Math.max(160, Math.min(265, Math.round(partial.heightMm)))
+          : prev.heightMm,
+      material: partial.material ?? prev.material,
+    }));
+  }, []);
+
   const setAnomalyScenario = useCallback((scenario: AnomalyScenarioId) => {
     setSimState((prev) => ({
       ...prev,
@@ -168,8 +195,8 @@ export function useMachineAnimation() {
   }, []);
 
   const telemetry: TelemetrySnapshot = useMemo(
-    () => computeTelemetrySnapshot(simState, conveyorConfig),
-    [simState, conveyorConfig]
+    () => computeTelemetrySnapshot(simState, conveyorConfig, tankConfig),
+    [simState, conveyorConfig, tankConfig]
   );
 
   return {
@@ -179,6 +206,7 @@ export function useMachineAnimation() {
     stageProgress: simState.stageProgress,
     recipe: simState.recipe,
     conveyorConfig,
+    tankConfig,
     anomalyScenario: simState.anomalyScenario,
     telemetry,
     startDemo,
@@ -188,6 +216,7 @@ export function useMachineAnimation() {
     jumpToStage,
     updateRecipe,
     updateConveyorConfig,
+    updateTankConfig,
     setAnomalyScenario,
   };
 }

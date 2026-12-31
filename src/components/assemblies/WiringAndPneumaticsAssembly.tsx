@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
 import { TelemetrySnapshot } from '../../hooks/useMachineAnimation';
+import { MACHINE_LAYOUT } from '../../config/machineConfig';
 
 interface WiringAndPneumaticsAssemblyProps {
   visible: boolean;
@@ -18,14 +19,8 @@ function makeWire(pts: [number, number, number][], radius = 0.0025): THREE.TubeG
 }
 
 /**
- * Distinct color-coded 3D routing overlay aligned to the compact 1000 x 600 x 1150 mm skid:
- * - RED (#DC2626): Main AC Power (MCBs -> 24V SMPS, Motor Contactor & MR-JET-20G 200-240V AC)
- * - ORANGE (#EA580C): Motor & Servo Power (Contactor -> Conveyor Motor; MR-JET-20G U/V/W -> HG-KNS23)
- * - BLUE (#2563EB): 24 V DC Control Power, Discrete I/O & CN2 22-bit Absolute Encoder Feedback
- * - GREEN (#16A34A): Sensor Front-End Leads (HX711, MAX31865, EC 1&2 -> ESP32)
- * - PURPLE (#9333EA): RS-485 Modbus RTU (ESP32 Slave <-> FX5U Master)
- * - CYAN (#06B6D4): Ethernet & CC-Link IE Field Network Basic (FX5U <-> Switch <-> MR-JET-20G, HMI & DT)
- * - YELLOW (#EAB308): Pneumatic Air Lines (FRL -> 5/2 Valve -> Flow Controls -> Cylinder)
+ * Distinct color-coded 3D routing overlay aligned to compact 730 x 560 x 1202 mm machine & 300 x 260 x 860 mm enclosure:
+ * Electrical wiring stays segregated in rear ducts (-Z) and dry bay, physically separate from front gravity liquid piping.
  */
 export const WiringAndPneumaticsAssembly: React.FC<WiringAndPneumaticsAssemblyProps> = ({
   visible,
@@ -33,40 +28,40 @@ export const WiringAndPneumaticsAssembly: React.FC<WiringAndPneumaticsAssemblyPr
 }) => {
   const routes = useMemo(() => {
     return {
-      // RED: Main AC Power (MCBs -> SMPS, Contactor & MR-JET-20G 200-240 V AC)
+      // RED: Main AC Power (MCBs -> SMPS, Safety Relay / Contactor & MR-JET-20G 200-240 V AC)
       acToSmps: makeWire(
         [
-          [0.175, 0.440, -0.232],
-          [0.268, 0.440, -0.232],
+          [0.165, 0.420, -0.212],
+          [0.224, 0.420, -0.212],
         ],
         0.0028
       ),
       acToContactor: makeWire(
         [
-          [0.195, 0.475, -0.238],
-          [0.195, 0.545, -0.238],
-          [0.304, 0.545, -0.238],
-          [0.304, 0.595, -0.238],
+          [0.154, 0.455, -0.216],
+          [0.154, 0.530, -0.216],
+          [0.242, 0.530, -0.216],
+          [0.242, 0.595, -0.216],
         ],
         0.0028
       ),
       acToServoDrive: makeWire(
         [
-          [0.185, 0.475, -0.232],
-          [0.185, 0.528, -0.232],
-          [0.420, 0.528, -0.220],
-          [0.420, 0.592, -0.200],
+          [0.165, 0.455, -0.212],
+          [0.165, 0.515, -0.212],
+          [0.358, 0.515, -0.195],
+          [0.358, 0.542, -0.180],
         ],
         0.0028
       ),
       // ORANGE: Motor Power (Contactor -> Overload -> Conveyor Motor; MR-JET-20G U/V/W -> HG-KNS23)
       motorToConveyor: makeWire(
         [
-          [0.304, 0.640, -0.220],
-          [0.354, 0.640, -0.220],
-          [0.354, 0.145, -0.180],
-          [0.210, 0.130, -0.145],
-          [0.060, 0.095, 0.025],
+          [0.242, 0.640, -0.205],
+          [0.290, 0.640, -0.205],
+          [0.290, 0.225, -0.165],
+          [0.200, 0.215, -0.145],
+          [0.060, 0.115, 0.025],
           [-0.140, 0.090, 0.125],
           [-0.280, 0.088, 0.175],
         ],
@@ -74,112 +69,118 @@ export const WiringAndPneumaticsAssembly: React.FC<WiringAndPneumaticsAssemblyPr
       ),
       motorToAgitator: makeWire(
         [
-          [0.420, 0.592, -0.177],
-          [0.442, 0.555, -0.225],
-          [0.442, 1.045, -0.225],
-          [0.080, 1.045, -0.225],
-          [-0.028, 0.990, -0.175],
-          [-0.028, 0.920, -0.155],
+          [0.358, 0.542, -0.168],
+          [0.382, 0.525, -0.215],
+          [0.382, 1.035, -0.225],
+          [0.085, 1.035, -0.225],
+          [-0.028, 0.960, -0.185],
+          [-0.028, 0.920, -0.160],
         ],
         0.0028
       ),
-      // BLUE: 24V DC Control Power, Discrete I/O & CN2 22-bit Absolute Encoder Cable
+      // BLUE: 24V DC Control Power, Safety Relay loop, Gravity Valve coils & CN2 22-bit Absolute Encoder Cable
       dcSmpsToPlc: makeWire([
-        [0.268, 0.490, -0.225],
-        [0.240, 0.560, -0.225],
-        [0.195, 0.915, -0.225],
+        [0.224, 0.470, -0.210],
+        [0.202, 0.545, -0.210],
+        [0.192, 0.915, -0.210],
+      ]),
+      safetyRelayLoop: makeWire([
+        [0.138, 0.600, -0.210],
+        [0.188, 0.600, -0.210],
+        [0.242, 0.600, -0.210],
       ]),
       servoEncoderCn2: makeWire(
         [
-          [-0.068, 0.920, -0.155],
-          [-0.068, 1.028, -0.215],
-          [0.080, 1.028, -0.215],
-          [0.432, 1.028, -0.215],
-          [0.432, 0.548, -0.215],
-          [0.420, 0.592, -0.123],
+          [-0.068, 0.920, -0.160],
+          [-0.068, 1.022, -0.215],
+          [0.085, 1.022, -0.215],
+          [0.372, 1.022, -0.215],
+          [0.372, 0.515, -0.205],
+          [0.358, 0.542, -0.114],
         ],
         0.0024
       ),
-      dcRelaysToPumps: makeWire([
-        [0.254, 0.640, -0.215],
-        [0.240, 1.020, -0.215],
-        [-0.200, 1.020, -0.215],
-        [-0.235, 0.540, -0.185],
-        [-0.395, 0.515, -0.165],
+      // Solenoid coil harness routed neatly from cabinet upper duct around back of valves (physically separated from front drop pipes!)
+      dcRelaysToGravityValves: makeWire([
+        [0.188, 0.640, -0.205],
+        [0.188, 0.975, -0.205],
+        [0.055, 0.975, -0.195],
+        [MACHINE_LAYOUT.valveBX + 0.020, MACHINE_LAYOUT.valveY + 0.016, MACHINE_LAYOUT.valveZ - 0.018],
+        [MACHINE_LAYOUT.valveAX - 0.020, MACHINE_LAYOUT.valveY + 0.016, MACHINE_LAYOUT.valveZ - 0.018],
       ]),
       dcRelaysToPneumatic52: makeWire([
-        [0.254, 0.595, -0.215],
-        [0.254, 0.220, -0.195],
-        [0.085, 0.095, 0.015],
+        [0.188, 0.600, -0.205],
+        [0.188, 0.240, -0.185],
+        [0.065, 0.115, 0.015],
         [-0.120, 0.095, 0.070],
       ]),
-      // GREEN: Sensor Acquisition Loops -> Front-End Interfaces -> ESP32 Node
-      cellsToJbox: makeWire([
-        [0.015, 0.435, -0.070],
-        [0.062, 0.445, -0.175],
+      // GREEN: Single Load Cell -> HX711, PT100 -> MAX31865, EC 1&2 -> Independent Interfaces -> ESP32
+      singleCellToHx711: makeWire([
+        [-0.050, 0.433, -0.173],
+        [0.125, 0.433, -0.215],
+        [0.142, 0.780, -0.215],
       ]),
-      jboxToHx711: makeWire([
-        [0.062, 0.445, -0.175],
-        [0.145, 0.445, -0.235],
-        [0.165, 0.775, -0.235],
+      servoDriveToJunction: makeWire([
+        [0.358, 0.542, -0.168],
+        [0.354, 0.450, -0.215],
       ]),
       pt100ToMax31865: makeWire([
         [-0.084, 0.715, -0.102],
-        [-0.050, 1.030, -0.220],
-        [0.230, 1.035, -0.220],
-        [0.238, 0.845, -0.235],
+        [-0.050, 0.970, -0.215],
+        [0.192, 0.970, -0.215],
+        [0.192, 0.850, -0.215],
       ]),
       ec1ToInterface1: makeWire([
         [-0.100, 0.715, -0.145],
-        [-0.050, 1.035, -0.225],
-        [0.295, 1.040, -0.225],
-        [0.310, 0.845, -0.235],
+        [-0.050, 0.980, -0.220],
+        [0.242, 0.980, -0.220],
+        [0.242, 0.850, -0.215],
       ]),
       ec2ToInterface2: makeWire([
         [0.008, 0.715, -0.135],
-        [0.025, 1.035, -0.225],
-        [0.365, 1.040, -0.225],
-        [0.382, 0.845, -0.235],
+        [0.025, 0.985, -0.220],
+        [0.292, 0.985, -0.220],
+        [0.292, 0.850, -0.215],
       ]),
       interfacesToEsp32: makeWire([
-        [0.165, 0.845, -0.235],
-        [0.238, 0.845, -0.235],
-        [0.310, 0.845, -0.235],
-        [0.382, 0.845, -0.235],
-        [0.318, 0.918, -0.235],
+        [0.142, 0.850, -0.215],
+        [0.192, 0.850, -0.215],
+        [0.242, 0.850, -0.215],
+        [0.292, 0.850, -0.215],
+        [0.356, 0.918, -0.215],
       ]),
       // PURPLE: RS-485 Modbus RTU (ESP32 Slave <-> RS-485 Transceiver <-> FX5U Master)
       esp32ToRs485Plc: makeWire(
         [
-          [0.318, 0.925, -0.225],
-          [0.265, 0.892, -0.225],
-          [0.195, 0.925, -0.225],
+          [0.356, 0.920, -0.205],
+          [0.265, 0.895, -0.205],
+          [0.192, 0.920, -0.205],
         ],
         0.0028
       ),
       // CYAN: Ethernet & CC-Link IE Field Network Basic (FX5U <-> Switch <-> MR-JET-20G, HMI & DT)
       ethernetPlcToSwitchHmi: makeWire(
         [
-          [0.255, 0.960, -0.210],
-          [0.395, 0.960, -0.210],
-          [0.395, 0.880, -0.095],
-          [0.285, 0.870, 0.008],
+          [0.245, 0.960, -0.195],
+          [0.298, 0.960, -0.195],
+          [0.298, 0.870, -0.095],
+          [0.250, 0.860, 0.005],
         ],
         0.0026
       ),
       cclinkSwitchToServo: makeWire(
         [
-          [0.395, 0.945, -0.210],
-          [0.420, 0.860, -0.160],
-          [0.420, 0.788, -0.140],
+          [0.298, 0.945, -0.195],
+          [0.358, 0.840, -0.155],
+          [0.358, 0.738, -0.132],
         ],
         0.0025
       ),
       ethernetToDigitalTwin: makeWire(
         [
-          [0.415, 0.960, -0.210],
-          [0.435, 1.020, -0.210],
-          [0.455, 1.045, -0.210],
+          [0.312, 0.960, -0.195],
+          [0.340, 1.020, -0.195],
+          [0.365, 1.045, -0.195],
         ],
         0.0026
       ),
@@ -225,7 +226,7 @@ export const WiringAndPneumaticsAssembly: React.FC<WiringAndPneumaticsAssemblyPr
         <meshStandardMaterial color="#DC2626" roughness={0.4} />
       </mesh>
 
-      {/* ORANGE: Motor Power */}
+      {/* ORANGE: Motor & Servo Power */}
       <mesh geometry={routes.motorToConveyor}>
         <meshStandardMaterial
           color="#EA580C"
@@ -242,12 +243,23 @@ export const WiringAndPneumaticsAssembly: React.FC<WiringAndPneumaticsAssemblyPr
           roughness={0.4}
         />
       </mesh>
+      <mesh geometry={routes.servoDriveToJunction}>
+        <meshStandardMaterial
+          color="#EA580C"
+          emissive={telemetry.mixerActive ? '#EA580C' : '#000000'}
+          emissiveIntensity={telemetry.mixerActive ? 0.4 : 0}
+          roughness={0.38}
+        />
+      </mesh>
 
-      {/* BLUE: 24 V DC Control Power & Discrete I/O */}
+      {/* BLUE: 24 V DC Control Power, Safety Relay Loop & CN2 Encoder */}
       <mesh geometry={routes.dcSmpsToPlc}>
         <meshStandardMaterial color="#2563EB" roughness={0.4} />
       </mesh>
-      <mesh geometry={routes.dcRelaysToPumps}>
+      <mesh geometry={routes.safetyRelayLoop}>
+        <meshStandardMaterial color="#2563EB" roughness={0.4} />
+      </mesh>
+      <mesh geometry={routes.dcRelaysToGravityValves}>
         <meshStandardMaterial color="#2563EB" roughness={0.4} />
       </mesh>
       <mesh geometry={routes.dcRelaysToPneumatic52}>
@@ -263,10 +275,7 @@ export const WiringAndPneumaticsAssembly: React.FC<WiringAndPneumaticsAssemblyPr
       </mesh>
 
       {/* GREEN: ESP32 Sensor Acquisition Loops */}
-      <mesh geometry={routes.cellsToJbox}>
-        <meshStandardMaterial color="#16A34A" roughness={0.35} />
-      </mesh>
-      <mesh geometry={routes.jboxToHx711}>
+      <mesh geometry={routes.singleCellToHx711}>
         <meshStandardMaterial color="#16A34A" roughness={0.35} />
       </mesh>
       <mesh geometry={routes.pt100ToMax31865}>
@@ -294,48 +303,38 @@ export const WiringAndPneumaticsAssembly: React.FC<WiringAndPneumaticsAssemblyPr
 
       {/* CYAN: Ethernet Communication */}
       <mesh geometry={routes.ethernetPlcToSwitchHmi}>
-        <meshStandardMaterial
-          color="#06B6D4"
-          emissive="#06B6D4"
-          emissiveIntensity={0.28}
-          roughness={0.35}
-        />
+        <meshStandardMaterial color="#06B6D4" roughness={0.35} />
       </mesh>
       <mesh geometry={routes.cclinkSwitchToServo}>
         <meshStandardMaterial
           color="#06B6D4"
-          emissive={telemetry.mixerActive ? '#06B6D4' : '#0891b2'}
-          emissiveIntensity={telemetry.mixerActive ? 0.6 : 0.25}
+          emissive={telemetry.mixerActive ? '#06B6D4' : '#000000'}
+          emissiveIntensity={telemetry.mixerActive ? 0.45 : 0}
           roughness={0.35}
         />
       </mesh>
       <mesh geometry={routes.ethernetToDigitalTwin}>
-        <meshStandardMaterial
-          color="#06B6D4"
-          emissive="#06B6D4"
-          emissiveIntensity={0.35}
-          roughness={0.35}
-        />
+        <meshStandardMaterial color="#06B6D4" roughness={0.35} />
       </mesh>
 
-      {/* YELLOW: Pneumatic Air Lines */}
+      {/* YELLOW: Pneumatic Air Tubes */}
       <mesh geometry={routes.pneumaticFrlTo52}>
-        <meshStandardMaterial color="#EAB308" roughness={0.35} />
+        <meshStandardMaterial color="#EAB308" roughness={0.42} />
       </mesh>
       <mesh geometry={routes.pneumatic52ToExtend}>
         <meshStandardMaterial
           color="#EAB308"
           emissive={telemetry.gateExtendedSensor ? '#EAB308' : '#000000'}
-          emissiveIntensity={telemetry.gateExtendedSensor ? 0.35 : 0}
-          roughness={0.35}
+          emissiveIntensity={telemetry.gateExtendedSensor ? 0.25 : 0}
+          roughness={0.42}
         />
       </mesh>
       <mesh geometry={routes.pneumatic52ToRetract}>
         <meshStandardMaterial
           color="#EAB308"
-          emissive={telemetry.pneumatic52Energized ? '#EAB308' : '#000000'}
-          emissiveIntensity={telemetry.pneumatic52Energized ? 0.45 : 0}
-          roughness={0.35}
+          emissive={telemetry.gateRetractedSensor ? '#EAB308' : '#000000'}
+          emissiveIntensity={telemetry.gateRetractedSensor ? 0.25 : 0}
+          roughness={0.42}
         />
       </mesh>
     </group>

@@ -15,6 +15,7 @@ export interface ComponentInteractionProps {
   onHover: (id: string | null, clientX?: number, clientY?: number) => void;
   onSelect: (id: string | null) => void;
   viewMode: ViewMode;
+  disassemblyFactor?: number;
   inspectionVisibility: InspectionVisibilityMode;
   showMajorLabels: boolean;
   showInspectionAids: boolean;
@@ -26,6 +27,7 @@ export interface ComponentInteractionProps {
 interface ComponentModelProps {
   id: string;
   explodeOffset?: [number, number, number];
+  transportOffset?: [number, number, number];
   calloutOffset?: [number, number, number];
   interaction: ComponentInteractionProps;
   children: React.ReactNode;
@@ -43,13 +45,14 @@ const VESSEL_INTERIOR_IDS = new Set([
 
 const CABINET_INTERIOR_IDS = new Set([
   'mitsubishi-plc',
-  'mxf100-pac',
   'mr-jet-20g',
+  'servo-junction-block',
   'esp32-sensor-node',
   'hx711-adc',
   'ec-interface-1',
   'ec-interface-2',
   'max31865-rtd',
+  'safety-relay',
   'interposing-relays',
   'motor-contactor',
   'overload-protection',
@@ -75,6 +78,7 @@ const CONNECTION_COLORS: Record<
 export const ComponentModel: React.FC<ComponentModelProps> = ({
   id,
   explodeOffset = [0, 0, 0],
+  transportOffset,
   calloutOffset,
   interaction,
   children,
@@ -98,7 +102,7 @@ export const ComponentModel: React.FC<ComponentModelProps> = ({
     }
 
     if (interaction.inspectionVisibility === 'hide-surrounding') {
-      if (id === 'safety-guards' || id === 'machine-frame') {
+      if (id === 'safety-guards' || id.startsWith('frame-')) {
         return true;
       }
       if (VESSEL_INTERIOR_IDS.has(sel)) {
@@ -110,8 +114,8 @@ export const ComponentModel: React.FC<ComponentModelProps> = ({
       if (CABINET_INTERIOR_IDS.has(sel)) {
         return !CABINET_INTERIOR_IDS.has(id);
       }
-      if (sel === 'load-cells') {
-        return id !== 'mixing-vessel' && id !== 'load-cell-junction-box';
+      if (sel === 'load-cell') {
+        return id !== 'mixing-vessel' && id !== 'hx711-adc';
       }
       if (sel === 'stopper-gate' || sel === 'pneumatic-cylinder') {
         return (
@@ -142,11 +146,20 @@ export const ComponentModel: React.FC<ComponentModelProps> = ({
   }, [id, interaction.selectedId, interaction.inspectionVisibility]);
 
   const targetOffset = useMemo(() => {
+    const scale = interaction.disassemblyFactor ?? 1;
+    if (interaction.viewMode === 'transport') {
+      const vec = transportOffset ?? [0, 0, 0];
+      return new THREE.Vector3(vec[0] * scale, vec[1] * scale, vec[2] * scale);
+    }
     if (interaction.viewMode === 'exploded') {
-      return new THREE.Vector3(...explodeOffset);
+      return new THREE.Vector3(
+        explodeOffset[0] * scale,
+        explodeOffset[1] * scale,
+        explodeOffset[2] * scale
+      );
     }
     return new THREE.Vector3(0, 0, 0);
-  }, [interaction.viewMode, explodeOffset]);
+  }, [interaction.viewMode, interaction.disassemblyFactor, explodeOffset, transportOffset]);
 
   const isDimmedByView = useMemo(() => {
     if (!meta) return false;

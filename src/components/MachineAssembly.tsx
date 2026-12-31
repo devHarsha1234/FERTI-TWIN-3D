@@ -23,14 +23,14 @@ export const MachineAssembly: React.FC<MachineAssemblyProps> = ({
 }) => {
   return (
     <group>
-      <FrameAssembly interaction={interaction} />
+      <FrameAssembly interaction={interaction} tankConfig={telemetry.tankConfig} />
       <DosingAssembly interaction={interaction} telemetry={telemetry} />
       <MixingAssembly interaction={interaction} telemetry={telemetry} />
       <DischargeAssembly interaction={interaction} telemetry={telemetry} />
       <ConveyorAssembly interaction={interaction} telemetry={telemetry} />
       <ElectricalAssembly interaction={interaction} telemetry={telemetry} />
       <WiringAndPneumaticsAssembly
-        visible={interaction.showConnections}
+        visible={interaction.showConnections && interaction.viewMode !== 'transport'}
         telemetry={telemetry}
       />
       <EngineeringDimensions visible={showDimensions} />

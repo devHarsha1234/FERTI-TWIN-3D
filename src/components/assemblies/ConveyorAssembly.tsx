@@ -231,7 +231,7 @@ export const ConveyorAssembly: React.FC<ConveyorAssemblyProps> = ({
       {/* 500 mm LABORATORY CONVEYOR ASSEMBLY */}
       <ComponentModel
         id="conveyor-belt"
-        explodeOffset={[0, 0, 0.07]}
+        explodeOffset={[0, 0, 0]}
         interaction={interaction}
       >
         <group position={[centerX, 0, z]}>
@@ -503,7 +503,7 @@ export const ConveyorAssembly: React.FC<ConveyorAssemblyProps> = ({
       {/* FIXED-SPEED GEARED CONVEYOR MOTOR + DRIVING TIMING PULLEY (No VFD / No Servo) */}
       <ComponentModel
         id="conveyor-motor"
-        explodeOffset={[-0.08, -0.04, 0.04]}
+        explodeOffset={[0, 0, 0]}
         interaction={interaction}
       >
         <group position={[centerX - endRollerX, motorCenterY, z]}>
@@ -568,7 +568,7 @@ export const ConveyorAssembly: React.FC<ConveyorAssemblyProps> = ({
       {/* FRL AIR PREPARATION UNIT */}
       <ComponentModel
         id="frl-unit"
-        explodeOffset={[-0.06, -0.03, 0.05]}
+        explodeOffset={[0, 0, 0]}
         interaction={interaction}
       >
         <group position={[-0.225, 0.095, 0.070]}>
@@ -616,7 +616,7 @@ export const ConveyorAssembly: React.FC<ConveyorAssemblyProps> = ({
       {/* 5/2 SOLENOID DIRECTIONAL VALVE */}
       <ComponentModel
         id="solenoid-valve-5-2"
-        explodeOffset={[-0.03, -0.03, 0.05]}
+        explodeOffset={[0, 0, 0]}
         interaction={interaction}
       >
         <group position={[-0.115, 0.095, 0.070]}>
@@ -646,7 +646,7 @@ export const ConveyorAssembly: React.FC<ConveyorAssemblyProps> = ({
       {/* PNEUMATIC DOUBLE-ACTING CYLINDER (Mounted behind filling station at X = -15 mm) */}
       <ComponentModel
         id="pneumatic-cylinder"
-        explodeOffset={[0.03, 0.05, -0.05]}
+        explodeOffset={[0, 0, 0]}
         interaction={interaction}
       >
         <group position={[-0.015, deckY + 0.032, 0.075]}>
@@ -682,7 +682,7 @@ export const ConveyorAssembly: React.FC<ConveyorAssemblyProps> = ({
       {/* FLOW-CONTROL THROTTLE VALVES */}
       <ComponentModel
         id="flow-control-valves"
-        explodeOffset={[0.03, 0.08, -0.03]}
+        explodeOffset={[0, 0, 0]}
         interaction={interaction}
       >
         <group position={[-0.015, deckY + 0.056, 0.075]}>
@@ -708,7 +708,7 @@ export const ConveyorAssembly: React.FC<ConveyorAssemblyProps> = ({
       {/* PNEUMATIC CYLINDER POSITION SENSORS (Reed Switches) */}
       <ComponentModel
         id="cylinder-position-sensors"
-        explodeOffset={[0.08, 0.05, -0.03]}
+        explodeOffset={[0, 0, 0]}
         interaction={interaction}
       >
         <group position={[0.004, deckY + 0.032, 0.075]}>
@@ -741,7 +741,7 @@ export const ConveyorAssembly: React.FC<ConveyorAssemblyProps> = ({
       {/* PNEUMATIC STOPPER GATE */}
       <ComponentModel
         id="stopper-gate"
-        explodeOffset={[0.05, 0.06, 0.06]}
+        explodeOffset={[0, 0, 0]}
         interaction={interaction}
       >
         <group position={[-0.015, deckY + 0.032, gatePlateZ]}>
@@ -763,7 +763,7 @@ export const ConveyorAssembly: React.FC<ConveyorAssemblyProps> = ({
       {/* 3 CYLINDRICAL THREADED POSITION SENSORS WITH BLUE SENSING FACES + ANGLED BRACKETS + CABLES */}
       <ComponentModel
         id="photoelectric-sensor"
-        explodeOffset={[0, 0.05, 0.10]}
+        explodeOffset={[0, 0, 0]}
         interaction={interaction}
       >
         {sensors.map(({ offsetMm, active, name }) => {
@@ -824,7 +824,8 @@ export const ConveyorAssembly: React.FC<ConveyorAssemblyProps> = ({
       {/* REUSABLE OUTPUT CONTAINERS (Infeed on 500 mm belt + Filling + Outfeed Collection Tray = 5-6 containers) */}
       <ComponentModel
         id="containers"
-        explodeOffset={[0, 0.06, 0.10]}
+        explodeOffset={[0, 0.08, 0.10]}
+        transportOffset={[0.15, -0.18, 0.52]}
         interaction={interaction}
       >
         {/* Infeed waiting bottles on left side of 500 mm belt */}

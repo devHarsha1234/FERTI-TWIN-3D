@@ -9,6 +9,7 @@ import {
 export type ViewMode =
   | 'assembled'
   | 'exploded'
+  | 'transport'
   | 'transparent-vessel'
   | 'panel-interior'
   | 'sensor-placement';
@@ -32,6 +33,7 @@ export type CameraPreset =
   | 'right'
   | 'top'
   | 'closeup'
+  | 'transport'
   | 'custom-focus';
 
 export interface CameraRequest {
@@ -58,6 +60,9 @@ export function useComponentInteraction() {
   const [visibleLayers, setVisibleLayers] =
     useState<Record<ComponentCategory, boolean>>(DEFAULT_LAYERS);
   const [viewMode, setViewMode] = useState<ViewMode>('assembled');
+  const [frameOnly, setFrameOnly] = useState(false);
+  const [disassemblyFactor, setDisassemblyFactor] = useState(1);
+  const [hiddenModules, setHiddenModules] = useState<Record<string, boolean>>({});
   const [inspectionVisibility, setInspectionVisibility] =
     useState<InspectionVisibilityMode>('normal');
   const [showMajorLabels, setShowMajorLabels] = useState(false);
@@ -174,13 +179,18 @@ export function useComponentInteraction() {
 
   const restoreAllVisibility = useCallback(() => {
     setInspectionVisibility('normal');
+    setFrameOnly(false);
+    setHiddenModules({});
     setAllLayers(true);
   }, [setAllLayers]);
 
   const returnToFullMachine = useCallback(() => {
     setInspectionVisibility('normal');
+    setFrameOnly(false);
+    setHiddenModules({});
     setAllLayers(true);
     setViewMode('assembled');
+    setDisassemblyFactor(0);
     setActivePreset('iso');
     setCameraRequest((prev) => ({
       id: prev.id + 1,
@@ -188,9 +198,30 @@ export function useComponentInteraction() {
     }));
   }, [setAllLayers]);
 
+  const toggleModuleVisibility = useCallback((id: string) => {
+    setHiddenModules((prev) => ({ ...prev, [id]: !prev[id] }));
+  }, []);
+
+  const toggleFrameOnly = useCallback(() => {
+    setFrameOnly((prev) => !prev);
+  }, []);
+
   const changeViewMode = useCallback((mode: ViewMode) => {
     setViewMode(mode);
-    if (mode === 'panel-interior') {
+    if (mode === 'exploded' || mode === 'transport') {
+      setDisassemblyFactor(1);
+    } else if (mode === 'assembled') {
+      setDisassemblyFactor(0);
+    }
+    if (mode === 'transport') {
+      setFrameOnly(false);
+      setActivePreset('transport');
+      setCameraRequest((prev) => ({
+        id: prev.id + 1,
+        preset: 'transport',
+      }));
+    } else if (mode === 'panel-interior') {
+      setFrameOnly(false);
       setVisibleLayers((prev) => ({ ...prev, electrical: true, safety: true }));
       setActivePreset('panel');
       setCameraRequest((prev) => ({
@@ -198,6 +229,7 @@ export function useComponentInteraction() {
         preset: 'panel',
       }));
     } else if (mode === 'transparent-vessel') {
+      setFrameOnly(false);
       setVisibleLayers((prev) => ({ ...prev, fluid: true, sensors: true, mechanical: true }));
       setActivePreset('mixing');
       setCameraRequest((prev) => ({
@@ -205,7 +237,14 @@ export function useComponentInteraction() {
         preset: 'mixing',
       }));
     } else if (mode === 'sensor-placement') {
+      setFrameOnly(false);
       setVisibleLayers((prev) => ({ ...prev, sensors: true }));
+      setActivePreset('iso');
+      setCameraRequest((prev) => ({
+        id: prev.id + 1,
+        preset: 'iso',
+      }));
+    } else if (mode === 'assembled') {
       setActivePreset('iso');
       setCameraRequest((prev) => ({
         id: prev.id + 1,
@@ -216,11 +255,15 @@ export function useComponentInteraction() {
 
   const isComponentVisible = useCallback(
     (meta: MachineComponentMeta): boolean => {
+      if (hiddenModules[meta.id]) return false;
+      if (frameOnly) {
+        return meta.id.startsWith('frame-');
+      }
       if (visibleLayers[meta.category]) return true;
       if (meta.secondaryCategories?.some((c) => visibleLayers[c])) return true;
       return false;
     },
-    [visibleLayers]
+    [visibleLayers, frameOnly, hiddenModules]
   );
 
   const searchResults = useMemo(() => {
@@ -251,6 +294,12 @@ export function useComponentInteraction() {
     isComponentVisible,
     viewMode,
     changeViewMode,
+    frameOnly,
+    toggleFrameOnly,
+    disassemblyFactor,
+    setDisassemblyFactor,
+    hiddenModules,
+    toggleModuleVisibility,
     inspectionVisibility,
     setInspectionVisibility,
     showMajorLabels,

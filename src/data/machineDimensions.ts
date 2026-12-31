@@ -1,3 +1,5 @@
+import { MACHINE_ENVELOPE, MS_FRAME_SPEC, DEFAULT_TANK_CONFIG, MIXER_SERVO_SPEC } from '../config/machineConfig';
+
 export interface DimensionSpec {
   id: string;
   label: string;
@@ -6,73 +8,91 @@ export interface DimensionSpec {
   end: [number, number, number];
   labelPos: [number, number, number];
   note: string;
+  status: 'VERIFIED' | 'PROVISIONAL' | 'UNKNOWN';
 }
 
 export const PRELIMINARY_DIMENSIONS_NOTICE =
-  'COMPACT PROTOTYPE ENVELOPE: 1000 L × 600 W × 1150 H mm (Actual top height 1125 mm; Absolute max limit 1219.2 mm / 4 ft). Provisional concept dimensions.';
+  `COMPACT TWO-PIECE REFINEMENT: ${MACHINE_ENVELOPE.actualLengthMm} W × ${MACHINE_ENVELOPE.actualWidthMm} D × ${MACHINE_ENVELOPE.actualHeightMm} H mm overall (${MACHINE_ENVELOPE.msFrameLengthMm} mm MS chassis). Tanks A & B centered over mixing vessel at Y = ${MS_FRAME_SPEC.tankPlatformYMm} mm; HG-KNS23 servo untouched; Compact cabinet ${MACHINE_ENVELOPE.cabinetEnvelopeMm.width}×${MACHINE_ENVELOPE.cabinetEnvelopeMm.depth}×${MACHINE_ENVELOPE.cabinetEnvelopeMm.height} mm.`;
 
 export const MACHINE_DIMENSIONS: DimensionSpec[] = [
   {
-    id: 'overall-length',
-    label: 'Overall Machine Length',
-    value: '970 mm frame (1000 mm Envelope)',
-    start: [-0.485, 0.02, 0.32],
-    end: [0.485, 0.02, 0.32],
-    labelPos: [0.0, 0.045, 0.36],
-    note: 'Compact skid spanning dosing/mixing bays, electrical cabinet, 500 mm conveyor & collection tray.',
+    id: 'overall-width',
+    label: 'Overall Width (Incl. Fixed Conveyor & Tray)',
+    value: `${MACHINE_ENVELOPE.actualLengthMm} mm (-240 mm vs prior)`,
+    start: [-0.312, 0.02, 0.31],
+    end: [0.418, 0.02, 0.31],
+    labelPos: [0.05, 0.048, 0.35],
+    note: 'Removed left tank bay; welded MS frame spans 640 mm (X = -215..+425 mm).',
+    status: 'PROVISIONAL',
   },
   {
     id: 'overall-depth',
-    label: 'Overall Machine Width',
-    value: '575 mm actual (600 mm Envelope)',
-    start: [0.515, 0.02, -0.29],
-    end: [0.515, 0.02, 0.285],
-    labelPos: [0.58, 0.045, 0.0],
-    note: 'Rear 3030 process/panel skid (310 mm) + front 500 mm conveyor corridor (max limit 600 mm).',
+    label: 'Overall Depth (Rear Rail to Conveyor)',
+    value: `${MACHINE_ENVELOPE.actualWidthMm} mm (Provisional)`,
+    start: [0.445, 0.02, -0.29],
+    end: [0.445, 0.02, 0.27],
+    labelPos: [0.51, 0.048, 0.0],
+    note: '310 mm MS chassis depth + front 500 mm conveyor assembly (HG-KNS23 & conveyor unchanged).',
+    status: 'PROVISIONAL',
   },
   {
     id: 'overall-height',
-    label: 'Overall Machine Height',
-    value: '1125 mm actual (≤1150 mm / 1219.2 mm Max)',
-    start: [-0.51, 0.0, -0.29],
-    end: [-0.51, 1.125, -0.29],
-    labelPos: [-0.52, 0.62, -0.29],
-    note: 'Measured floor-to-highest top frame rail & end cap (70 mm+ below 1219.2 mm 4-ft hard limit).',
+    label: 'Overall Height (Upper Tank Caps)',
+    value: `${MACHINE_ENVELOPE.actualHeightMm} mm (≤1219 mm Max)`,
+    start: [-0.23, 0.0, -0.29],
+    end: [-0.23, 1.202, -0.29],
+    labelPos: [-0.26, 0.64, -0.29],
+    note: 'Tanks sit centered above HG-KNS23 servo on Y=995 mm flat platform; Assembly A is 1125 mm H.',
+    status: 'PROVISIONAL',
+  },
+  {
+    id: 'horizontal-separation',
+    label: 'Horizontal Separation Plane (Upper Assembly B)',
+    value: `Y = ${MS_FRAME_SPEC.separationPlaneYMm} mm (4× M8 Flanges)`,
+    start: [-0.20, 0.92, 0.045],
+    end: [0.09, 0.92, 0.045],
+    labelPos: [-0.055, 0.945, 0.11],
+    note: 'Bolted at Y = 920 mm directly atop mixing bay columns; clears untouched HG-KNS23 servo.',
+    status: 'PROVISIONAL',
+  },
+  {
+    id: 'upper-tanks',
+    label: 'Centered Flat Tank Platform',
+    value: `Y = ${MS_FRAME_SPEC.tankPlatformYMm} mm | Ø${DEFAULT_TANK_CONFIG.diameterMm}×${DEFAULT_TANK_CONFIG.heightMm} (Prov.)`,
+    start: [-0.19, 1.002, -0.24],
+    end: [-0.19, 1.182, -0.24],
+    labelPos: [-0.27, 1.10, -0.24],
+    note: '2× ~2 L HDPE tanks centered over X = -50 mm mixing axis on flat MS plate + L-stops + SS straps.',
+    status: 'PROVISIONAL',
   },
   {
     id: 'conveyor-length',
-    label: 'Laboratory Conveyor',
+    label: 'Conveyor Assembly (Unchanged)',
     value: '500 L × 120 W × Ø40 Roller (Prov.)',
     start: [-0.30, 0.185, 0.295],
     end: [0.20, 0.185, 0.295],
     labelPos: [-0.05, 0.24, 0.32],
-    note: 'Green flat PVC belt, silver aluminum frame, external left-side timing belt & 3 blue-face sensors.',
-  },
-  {
-    id: 'conveyor-height',
-    label: 'Conveyor Deck Height',
-    value: '180 mm (Provisional)',
-    start: [-0.315, 0.0, 0.195],
-    end: [-0.315, 0.18, 0.195],
-    labelPos: [-0.41, 0.09, 0.22],
-    note: 'Floor to upper green belt surface directly beneath overhead orange dispensing nozzle.',
+    note: 'Retained fixed belt position centered under filling nozzle at X = -50, Z = +195 mm.',
+    status: 'PROVISIONAL',
   },
   {
     id: 'vessel-capacity',
-    label: 'Common Mixing Tank',
-    value: 'Ø168 × 215 mm (2–3 L Prop.)',
+    label: 'Mixing Vessel & Unchanged HG-KNS23 Servo',
+    value: `Ø168×215 · Ø${MIXER_SERVO_SPEC.impellerProposed.diameterMm} 45° Imp. (Prov.)`,
     start: [0.06, 0.466, -0.135],
     end: [0.06, 0.681, -0.135],
     labelPos: [0.13, 0.57, -0.135],
-    note: 'Supported strictly on 4-point strain-gauge load cells with flexible pipe isolation.',
+    note: 'Servo motor, 100×100×6 plate, coupling, bearing, vessel & 1× load cell remain completely unchanged.',
+    status: 'VERIFIED',
   },
   {
     id: 'panel-bay',
-    label: 'Control Cabinet',
-    value: '360 W × 960 H × 310 D mm',
-    start: [0.105, 1.095, -0.135],
-    end: [0.465, 1.095, -0.135],
-    labelPos: [0.285, 1.14, -0.135],
-    note: 'Houses FX5U-32MT/ES (150×90×83), MR-JET-20G (40×196×205), MXF100 PAC (Prov.), ESP32 node, 6A/16A MCBs & 24V SMPS.',
+    label: 'Compact Dry Electrical Cabinet',
+    value: '300 W × 260 D × 860 H mm (-37% Vol.)',
+    start: [0.100, 1.095, -0.140],
+    end: [0.400, 1.095, -0.140],
+    labelPos: [0.250, 1.14, -0.140],
+    note: 'FX5U (150×90×83), GS2107 (206×155×50), MR-JET-20G (40×196×205), Safety Relay, 63×60 junction block.',
+    status: 'VERIFIED',
   },
 ];
